@@ -59,13 +59,21 @@ button{box-shadow:0 4px 0 #4c0716}
 @keyframes fly{to{transform:translateY(-115vh) rotate(360deg)}}
 @keyframes splash{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 @keyframes boom{from{transform:scale(0) rotate(-180deg)}}
-</style></head><body><div class="fog"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
+#bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#bg i{position:absolute;font-style:normal}
+.star{width:3px;height:3px;border-radius:50%;background:#fff;animation:twinkle 2s infinite alternate}
+.house{bottom:0;background:#05040b repeating-linear-gradient(0deg,transparent 0 18px,#05040b 18px 30px),#05040b;border-top:4px solid #2a1838}
+.house:after{content:"";position:absolute;inset:12px 8px 0;background:radial-gradient(#ffd66b 35%,transparent 40%) 0 0/22px 30px;animation:twinkle 3s infinite alternate}
+.prop{font-size:clamp(3rem,9vw,8rem);opacity:.3;animation:sway 3s ease-in-out infinite alternate}
+@keyframes twinkle{to{opacity:.25}}
+</style></head><body><div id="bg"></div><div class="fog"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد'};
 const ICONS={mafia:'🔪',doctor:'🩺',detective:'🕵️',boy:'👦'};
 const app=document.getElementById('app'),msg=document.getElementById('msg');
 let room=(new URLSearchParams(location.search).get('room')||'').toUpperCase(),token=null,last='',seen=new Set();
-try{token=localStorage.getItem('t-'+room)}catch(e){}
+const asBot=location.hash.startsWith('#bot=');
+if(asBot)token=location.hash.slice(5);else try{token=localStorage.getItem('t-'+room)}catch(e){}
 function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;(parent||app).append(e);return e}
 function button(text,fn,parent,cls){const b=el('button',text,parent,cls);b.onclick=fn;return b}
 function call(action,data){return api(action,data).then(refresh)}
@@ -89,7 +97,12 @@ function home(){
 for(let i=0;i<14;i++){const p=el('span',['🔪','🃏','🌹','✨','🎩'][i%5],document.body,'spark');
   p.style.left=Math.random()*95+'%';p.style.animationDuration=7+Math.random()*9+'s';p.style.animationDelay=-Math.random()*12+'s'}
 function splash(icon,text){const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),2000)}
-let scene='',S,tab='card',flipped=false,draft='',lastStep=null;
+const bg=document.getElementById('bg');
+function deco(cls,text,css){const e=el('i',text,bg,cls);Object.assign(e.style,css)}
+for(let i=0;i<60;i++)deco('star','',{left:Math.random()*100+'%',top:Math.random()*70+'%',animationDelay:-Math.random()*4+'s'});
+for(let i=0;i<14;i++)deco('house','',{left:i*7.3+'%',width:'7.6%',height:10+Math.random()*22+'vh'});
+[['🕵️',5,22],['🔪',12,52],['🎩',3,70],['🩺',84,25],['🃏',88,50],['🚔',80,75]].forEach((x,i)=>deco('prop',x[0],{left:x[1]+'%',top:x[2]+'%',animationDelay:-i+'s'}));
+let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 function card(s){
   const c=button('',()=>{flipped=!flipped;c.classList.toggle('open',flipped);fill();if(navigator.vibrate)navigator.vibrate(30)},app);
   c.id='card';if(flipped)c.className='open';
@@ -119,7 +132,7 @@ function tabs(items){
   items.forEach(([k,label])=>button(label,()=>{tab=k;draft='';draw(S)},bar,tab===k?'on':''));
 }
 function draw(s){
-  const key=[s.started,s.night,s.step,s.news,tab].join();
+  const key=[testOpen,s.started,s.night,s.step,s.news,tab].join();
   app.className=key===scene?'':'scene';
   if(S&&key!==scene){
     if(s.started&&!S.started)splash('🎴','بدات اللعبة');
@@ -128,6 +141,10 @@ function draw(s){
   }
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
   app.textContent='';
+  if(s.host){
+    if(testOpen){testPanel(s);return}
+    button('🤖 تجربة',()=>{testOpen=true;draw(S)});
+  }
   if(!s.started){flipped=false;tab='card';lastStep=null;lobby(s);return}
   if(s.step!==lastStep){lastStep=s.step;draft='';if(s.step&&(s.host||s.step===s.role))tab=s.step;else if(!s.host)tab='card'}
   el('p',s.name+(s.host?' (المدير)':'')+'، الليلة '+s.night);
@@ -164,6 +181,20 @@ function draw(s){
   if(!s.alive)el('h2','💀 خرجت من اللعبة');
   if(s.result)el('h2',s.result,app,'new');
   if(s.role)card(s);else el('p','انتظر اللعبة القادمة');
+}
+function testPanel(s){
+  el('h2','🤖 وضع التجربة');
+  if(!s.started){
+    const row=el('div','',app,'send');row.style.justifyContent='center';
+    button('−',()=>{botCount=Math.max(1,botCount-1);draw(S)},row);el('h2',botCount+' بوت',row);
+    button('+',()=>{botCount=Math.min(20,botCount+1);draw(S)},row);
+    button('ضيف البوتات',()=>call('bots',{n:botCount}),app,'go big');
+    button('امسح البوتات',()=>call('bots',{n:0}));
+  }
+  el('p','البوتات تختار لوحدها. اضغط على بوت لترى شاشته');
+  const list=el('div','',app,'list');
+  s.bots.forEach(b=>{const a=el('a',b.name,list,'tile');a.href='/?room='+s.room+'#bot='+b.token;a.target='_blank';a.style.color='inherit'});
+  button('رجوع',()=>{testOpen=false;draw(S)});
 }
 function lobby(s){
   button('📨 انسخ رابط الدعوة',()=>{
@@ -214,6 +245,7 @@ const send = (res, data, type = 'application/json') => {
 function view(code, room, me) {
   const host = me.id === room.host;
   const s = { room: code, name: me.name, host, owner: me.id === room.owner, started: room.started, round: room.round };
+  if (host) s.bots = room.players.filter(p => p.bot).map(p => ({ name: p.name, token: p.token }));
   if (!room.started) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
@@ -242,6 +274,20 @@ function view(code, room, me) {
 }
 
 function newNight(room) { room.step = null; room.done = []; room.picks = {}; }
+
+// Bots choose only when no real player is alive in that role
+function botTurn(room) {
+  const alive = room.players.filter(p => p.role && !p.dead), team = alive.filter(p => p.role === room.step);
+  if (!team.length || team.some(p => !p.bot)) return;
+  const any = list => list[crypto.randomInt(list.length)].id;
+  if (room.step === 'mafia') {
+    const others = alive.filter(p => p.role !== 'mafia');
+    room.picks.kill = any(others.length ? others : alive); room.picks.silence = any(alive);
+  } else if (room.step === 'doctor') {
+    const ok = alive.filter(p => !(p.role === 'doctor' && p.id === room.lastSave));
+    if (ok.length) room.picks.save = any(ok);
+  } else room.picks.check = any(alive);
+}
 
 function play(action, body, room, me, host) {
   if (action === 'say') {
@@ -291,6 +337,7 @@ function act(action, body) {
   else if (room.started && action === 'open') {
     if (room.step || room.done.includes(body.role) || !['mafia', 'doctor', 'detective'].includes(body.role)) return { error: 'غير مسموح' };
     room.step = body.role; room.news = '';
+    botTurn(room);
   } else if (room.started && action === 'confirm') {
     const r = room.step, k = room.picks;
     if (!r) return { error: 'غير مسموح' };
@@ -308,6 +355,14 @@ function act(action, body) {
     room.news = (dead ? '💀 مات: ' + dead.name : '🛡️ لم يمت احد') + (quiet ? ' | 🤐 ساكت: ' + quiet.name : '');
     room.night++; newNight(room);
   } else if (room.started) return { error: 'الجولة بدات' };
+  else if (action === 'bots') {
+    room.players = room.players.filter(p => !p.bot || p.id === room.host);
+    const n = Math.max(0, Math.min(Number(body.n) || 0, 20, 30 - room.players.length));
+    for (let i = 1; i <= n; i++) room.players.push({ id: crypto.randomUUID(), token: crypto.randomUUID(), name: 'بوت ' + i, role: null, bot: true });
+    const total = room.players.length - 1, mafia = Math.max(1, Math.floor(total / 4));
+    const doctor = total > 1 ? 1 : 0, detective = total > 2 ? 1 : 0;
+    room.counts = { mafia: Math.min(mafia, total), doctor, detective, boy: Math.max(0, total - mafia - doctor - detective) };
+  }
   else if (action === 'host') { if (room.players.some(p => p.id === body.id)) room.host = body.id; }
   else if (action === 'remove') room.players = room.players.filter(p => p.id !== body.id || p.id === room.host || p.id === room.owner);
   else if (action === 'settings') {
