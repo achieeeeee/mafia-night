@@ -126,11 +126,11 @@ function tick(){
   }
 }
 function startSound(){
-  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.35;setInterval(tick,100)}
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.12;setInterval(tick,100)}
   if(ac.state!=='running')ac.resume();
 }
 ['pointerdown','click','keydown'].forEach(e=>document.addEventListener(e,startSound));
-const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}if(out)out.gain.value=muted?0:.35;label()},document.body);
+const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}if(out)out.gain.value=muted?0:.12;label()},document.body);
 mute.id='mute';function label(){mute.textContent=muted?'شغل الصوت':'كتم الصوت'}label();
 function hit(){if(!ac||ac.state!=='running')return;const t=ac.currentTime;[523.3,659.3,784].forEach((f,i)=>note(f,t+i*.15,1.8,.07))}
 function splash(icon,text){hit();const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),2000)}
