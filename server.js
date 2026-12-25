@@ -76,6 +76,9 @@ main{z-index:1}
 #app{overflow:auto;padding:0 .4rem .4rem}.list{min-height:5rem}
 .roles{grid-template-columns:repeat(4,1fr);gap:.25rem}
 .roles .tile{padding:.25rem .1rem;gap:.1rem}.roles .tile button{padding:0 .4rem}.roles b{min-width:1.1rem}
+html,body{overflow:hidden}main{overflow:hidden}
+#app{overflow:hidden}.list{flex:1 0 auto;min-height:0;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#app.measure *{animation:none!important}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -216,6 +219,16 @@ function frame(ms){
   g.stroke();boy(t);people(t);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// Shrinks a screen that is too tall or wide, so nothing ever scrolls
+const over=()=>app.scrollHeight>app.clientHeight+1||app.scrollWidth>app.clientWidth+1;
+function fit(){
+  const m=app.parentElement;app.style.zoom=1;m.style.paddingBottom='';app.classList.add('measure');
+  if(over())m.style.paddingBottom='.4rem';
+  for(let z=.96;z>.35&&over();z-=.04)app.style.zoom=z;
+  app.scrollTop=app.scrollLeft=0;app.classList.remove('measure');
+}
+new MutationObserver(fit).observe(app,{childList:true,subtree:true,characterData:true});
+addEventListener('resize',fit);document.fonts.ready.then(fit);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 function card(s){
   const c=button('',()=>{flipped=!flipped;c.classList.toggle('open',flipped);fill();if(navigator.vibrate)navigator.vibrate(30)},app);
