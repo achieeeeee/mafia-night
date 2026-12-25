@@ -101,28 +101,38 @@ for(let i=0;i<14;i++){const p=el('span',['🔪','🃏','🌹','✨','🎩'][i%5]
 // Original theme made in the browser, no audio files
 let ac,out,beat=0,when=0,muted=false;
 try{muted=localStorage.getItem('muted')==='1'}catch(e){}
-function note(freq,t,len,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(out);o.start(t);o.stop(t+len)}
-const BASS=[55,55,65.4,55,55,55,51.9,49],TUNE=[440,0,523,494,0,440,415,0,440,0,659,622,0,523,494,415];
+function note(freq,t,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(1.2,len/3));g.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+len)}
+// Original winter ambience: wind, a low drone and a sparse slow melody
+let windy=false;
+function wind(){
+  const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),lfo=ac.createOscillator(),depth=ac.createGain();
+  src.buffer=b;src.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=1.5;g.gain.value=.05;
+  lfo.frequency.value=.08;depth.gain.value=220;lfo.connect(depth);depth.connect(f.frequency);
+  src.connect(f);f.connect(g);g.connect(out);src.start();lfo.start();
+}
+const PHRASES=[[293.7,349.2,329.6,220],[261.6,246.9,293.7,196],[349.2,440,392,293.7],[329.6,261.6,246.9,220]];
 function tick(){
   if(ac.state!=='running')return;
+  if(!windy){windy=true;wind()}
   when=Math.max(when,ac.currentTime);
-  while(when<ac.currentTime+.4){
-    note(BASS[Math.floor(beat/4)%8]*(beat%4===3?2:1),when,.25,'sawtooth',.16);
-    if(beat%2===0)note(150,when,.12,'sine',.5);
-    note(6000,when+.14,.03,'square',.02);
-    const n=TUNE[beat%16];if(n&&beat%64>=16)note(n,when,.5,'triangle',.14);
-    beat++;when+=.28;
+  while(when<ac.currentTime+.5){
+    note(73.4,when,11,.11);note(110,when,11,.05);
+    PHRASES[beat%4].forEach((f,i)=>{const t=when+1+i*2.1;note(f,t,3,.07);note(f*2.003,t,3,.012)});
+    beat++;when+=10;
   }
 }
 function startSound(){
-  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.6;setInterval(tick,100)}
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.35;setInterval(tick,100)}
   if(ac.state!=='running')ac.resume();
 }
 ['pointerdown','click','keydown'].forEach(e=>document.addEventListener(e,startSound));
-const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}if(out)out.gain.value=muted?0:.6;label()},document.body);
+const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}if(out)out.gain.value=muted?0:.35;label()},document.body);
 mute.id='mute';function label(){mute.textContent=muted?'شغل الصوت':'كتم الصوت'}label();
-function hit(){if(!ac||ac.state!=='running')return;const t=ac.currentTime;[110,165,220,261].forEach(f=>note(f,t,1.2,'sawtooth',.2));note(60,t,.8,'sine',.8)}
+function hit(){if(!ac||ac.state!=='running')return;const t=ac.currentTime;[523.3,659.3,784].forEach((f,i)=>note(f,t+i*.15,1.8,.07))}
 function splash(icon,text){hit();const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),2000)}
 const bg=document.getElementById('bg');
 function deco(cls,text,css){const e=el('i',text,bg,cls);Object.assign(e.style,css)}
