@@ -70,8 +70,8 @@ button{box-shadow:0 4px 0 #4c0716}
 #mute{position:fixed;top:.5rem;right:.5rem;z-index:10;font-size:.8rem;padding:.3rem .7rem}
 </style></head><body><div id="bg"></div><div class="fog"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
-const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'مدني'};
-const ICONS={mafia:'🔪',doctor:'🩺',detective:'🕵️',boy:'👤'};
+const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
+const ICONS={mafia:'🔪',doctor:'🩺',detective:'🕵️',boy:'👦',civilian:'👤'};
 const app=document.getElementById('app'),msg=document.getElementById('msg');
 let room=(new URLSearchParams(location.search).get('room')||'').toUpperCase(),token=null,last='',seen=new Set();
 const asBot=location.hash.startsWith('#bot=');
@@ -306,7 +306,7 @@ function view(code, room, me) {
       const find = id => room.players.find(p => p.id === id);
       if (me.role === 'detective' && room.done.includes('detective')) {
         const t = find(room.picks.check);
-        if (t) s.result = t.name + ': ' + { mafia: 'مافيا', doctor: 'طبيب', detective: 'محقق', boy: 'مدني' }[t.role];
+        if (t) s.result = t.name + ': ' + { mafia: 'مافيا', doctor: 'طبيب', detective: 'محقق', boy: 'ولد', civilian: 'مدني' }[t.role];
       }
       if (me.role === 'doctor' && room.done.includes('doctor') && room.picks.save)
         s.result = room.picks.save === room.picks.kill ? 'انقذت الشخص الصحيح' : 'لم يكن هو المستهدف';
@@ -368,7 +368,7 @@ function act(action, body) {
     if (action === 'create') {
       if (rooms.size > 500) return { error: 'الخادم ممتلئ' };
       do code = crypto.randomBytes(3).toString('hex').toUpperCase(); while (rooms.has(code));
-      rooms.set(code, { players: [], started: false, round: 0, counts: { mafia: 1, doctor: 1, detective: 1, boy: 1 } });
+      rooms.set(code, { players: [], started: false, round: 0, counts: { mafia: 1, doctor: 1, detective: 1, boy: 0 } });
     }
     const room = rooms.get(code);
     if (!room) return { error: 'هذه الغرفة لم تعد موجودة' };
@@ -414,7 +414,7 @@ function act(action, body) {
     for (let i = 1; i <= n; i++) room.players.push({ id: crypto.randomUUID(), token: crypto.randomUUID(), name: 'بوت ' + i, role: null, bot: true });
     const total = room.players.length - 1, mafia = Math.max(1, Math.floor(total / 4));
     const doctor = total > 1 ? 1 : 0, detective = total > 2 ? 1 : 0;
-    room.counts = { mafia: Math.min(mafia, total), doctor, detective, boy: Math.max(0, total - mafia - doctor - detective) };
+    room.counts = { mafia: Math.min(mafia, total), doctor, detective, boy: 0 };
   }
   else if (action === 'host') { if (room.players.some(p => p.id === body.id)) room.host = body.id; }
   else if (action === 'remove') room.players = room.players.filter(p => p.id !== body.id || p.id === room.host || p.id === room.owner);
@@ -424,7 +424,7 @@ function act(action, body) {
     const playing = room.players.filter(p => p.id !== room.host);
     const deck = ROLES.flatMap(r => Array(room.counts[r]).fill(r));
     if (!playing.length || deck.length > playing.length) return { error: 'الادوار اكثر من عدد اللاعبين' };
-    while (deck.length < playing.length) deck.push('boy');
+    while (deck.length < playing.length) deck.push('civilian');
     for (let i = deck.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [deck[i], deck[j]] = [deck[j], deck[i]];
