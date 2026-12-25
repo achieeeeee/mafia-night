@@ -1,4 +1,5 @@
 const http = require('http');
+const fs = require('fs');
 const crypto = require('crypto');
 const ROLES = ['mafia', 'doctor', 'detective', 'boy'];
 const rooms = new Map();
@@ -165,47 +166,29 @@ function box(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
 function disc(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
 function glow(c,x,y,r,col){const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,'transparent');box(c,x-r,y-r,r*2,r*2,q)}
 function shape(c,col,p){c.fillStyle=col;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.fill()}
-const clouds=document.createElement('canvas');let glints=[];
 const R=(a,b)=>a+Math.random()*(b-a);
+const pic=n=>{const i=new Image();i.onload=()=>size();i.src='/'+n;return i};
+let ready=false,bg,det,mob,sc=1,ox=0,oy=0,wide=true,glints=[];
 function size(){
-  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
-  const c=still.getContext('2d');c.setTransform(D,0,0,D,0,0);g.setTransform(D,0,0,D,0,0);
-  const hz=H*.78,sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#040a24');sky.addColorStop(.55,'#0e2670');sky.addColorStop(1,'#213f8f');box(c,0,0,W,H,sky);
-  for(let i=0;i<90;i++)box(c,R(0,W),R(0,hz*.6),1.5,1.5,'#cfe0ff88');
-  const k=clouds.getContext('2d');k.setTransform(D,0,0,D,0,0);
-  for(let n=0;n<11;n++){const x=R(0,W),y=R(H*.05,H*.42),w=R(60,170);for(let i=0;i<14;i++){const px=x+R(-w,w),py=y+R(-18,18),r=R(22,55);for(const o of [0,-W,W]){glow(k,px+o,py,r,'#4f78d033');glow(k,px+o,py+14,r,'#050c2c2e')}}}
-  const mx=W*.18,my=H*.17,mr=Math.max(30,Math.min(W,H)*.075);
-  glow(c,mx,my,mr*3.5,'#8fb4ff66');disc(c,mx,my,mr,'#eef4ff');c.save();c.beginPath();c.arc(mx,my,mr,0,7);c.clip();
-  for(let i=0;i<22;i++)glow(c,mx+R(-mr,mr),my+R(-mr,mr),R(mr*.08,mr*.26),'#7f94c455');c.restore();
-  lit=[];
-  [[.2,.36,'#122257',.12],[.1,.3,'#080f2c',.3]].forEach(([lo,hi,col,chance])=>{for(let x=-10;x<W;){const w=R(55,115),h=H*R(lo,hi),y=hz-h;
-    box(c,x,y,w,h,col);box(c,x-3,y,w+6,5,col);box(c,x,y,2,h,'#3c5cb044');
-    if(Math.random()<.5)box(c,x+R(5,w-25),y-R(8,20),R(10,24),22,col);
-    if(Math.random()<.18){const tx=x+w*.3;box(c,tx,y-30,26,20,col);shape(c,col,[[tx-2,y-30],[tx+13,y-42],[tx+28,y-30]]);box(c,tx+3,y-12,3,12,col);box(c,tx+20,y-12,3,12,col)}
-    for(let i=x+10;i<x+w-16;i+=19)for(let j=y+16;j<hz-34;j+=29){if(Math.random()<chance){box(c,i,j,11,17,'#ffb94a');box(c,i+5,j,1.5,17,col);box(c,i,j+8,11,1.5,col);glow(c,i+5,j+8,16,'#ff9d2e33');if(lit.length<16&&Math.random()<.12)lit.push([i,j,col,R(0,9)])}else box(c,i,j,11,17,'#1c2f6e55')}
-    x+=w+R(0,6)}});
-  // Stone wall, then the wet street with reflected light
-  box(c,0,hz-16,W,16,'#0b1330');for(let x=0;x<W;x+=34)box(c,x,hz-16,32,4,'#2a3c72');
-  const road=c.createLinearGradient(0,hz,0,H);road.addColorStop(0,'#14275c');road.addColorStop(1,'#030716');box(c,0,hz,W,H-hz,road);
-  glints=[];for(let i=0;i<W/28;i++){const x=R(0,W),warm=Math.random()<.65,col=warm?'#ffae3d':'#5c8cff';for(let y=hz+4;y<H;y+=R(5,11))glints.push([x+R(-5,5),y,R(5,22),col,R(0,9)])}
-  for(let i=0;i<60;i++)box(c,R(0,W),R(hz,H),R(20,70),1,'#000a');
-  [0,W].forEach(x=>{for(let i=0;i<45;i++)disc(c,x+R(-70,70),H+R(-55,15),R(7,18),'#02040c')});
+  if(!ready)return;
+  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=still.width=W*D;cv.height=still.height=H*D;
+  const c=still.getContext('2d');c.setTransform(D,0,0,D,0,0);g.setTransform(D,0,0,D,0,0);c.imageSmoothingQuality='high';
+  wide=W/H>1.2;sc=wide?Math.max(W/1851,H/849):H*.66/849;
+  ox=(W-1851*sc)*(wide?.5:.14);oy=H-849*sc;
+  box(c,0,0,W,H,'#040a24');
+  if(bg.complete&&bg.naturalWidth)c.drawImage(bg,ox,oy,1851*sc,849*sc);
+  if(oy>0){const q=c.createLinearGradient(0,oy,0,oy+90);q.addColorStop(0,'#040a24');q.addColorStop(1,'transparent');box(c,0,oy,W,90,q)}
+  glints=Array.from({length:70},()=>[R(0,W),R(oy+720*sc,H),R(6,22),Math.random()<.5?'#ffae3d':'#5c8cff',R(0,9)]);
   rain=Array.from({length:Math.min(130,W/7|0)},()=>[R(0,W),R(0,H),R(450,800)]);
-  // Warm lamp
-  const lx=W-Math.max(55,W*.14),q=Math.max(.7,Math.min(1.5,H/750)),top=H-270*q;
-  glow(c,lx,top+14,170*q,'#ff9a2e66');shape(c,'#ffb03a1c',[[lx-14,top+28],[lx+14,top+28],[lx+100*q,H],[lx-100*q,H]]);
-  box(c,lx-3,top+30,6,H-top,'#02030a');shape(c,'#02030a',[[lx-22,top+4],[lx,top-14],[lx+22,top+4]]);
-  shape(c,'#ffd989',[[lx-16,top+4],[lx+16,top+4],[lx+10,top+30],[lx-10,top+30]]);box(c,lx-1,top+4,2,26,'#3a2408');glow(c,lx,top+16,45,'#ffe2a0cc');
 }
+bg=pic('bg.jpg');det=pic('detective.png');mob=pic('boss.png');ready=true;
 addEventListener('resize',size);size();
-// The mafia boss is painted every frame so the boy passes behind him
-function boss(){
-  const lx=W-Math.max(55,W*.14),k=Math.max(.7,Math.min(1.5,H/750));
-  g.save();g.translate(lx-48*k,H-8);g.scale(k,k);
-  shape(g,'#020204',[[-26,0],[-22,-70],[-30,-78],[-20,-104],[20,-104],[30,-78],[22,-70],[26,0]]);
-  disc(g,0,-116,13,'#020204');box(g,-28,-129,56,6,'#020204');shape(g,'#020204',[[-17,-128],[-13,-148],[13,-148],[17,-128]]);box(g,-16,-134,32,5,'#8f1029');
-  shape(g,'#8f1029',[[-3,-102],[3,-102],[5,-72],[0,-64],[-5,-72]]);g.restore();
+// A character from the picture, breathing from the feet. x,y are its left and bottom edges
+function sprite(i,x,y,s,t){
+  if(!i.complete||!i.naturalWidth)return;
+  const w=i.naturalWidth*s,h=i.naturalHeight*s;g.save();g.translate(x+w/2,y);g.transform(1,0,Math.sin(t*1.2)*.012,1+Math.sin(t*2)*.012,0,0);g.drawImage(i,-w/2,-h,w,h);g.restore();
 }
+function boss(t){const s=wide?sc:Math.min(.75,H/1100);sprite(mob,wide?Math.min(W-125*s-4,ox+1515*sc):W-125*s-6,H,s,t+2)}
 let prev=0;
 function limb(col,w,p){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}
 // The detective sweeps a magnifying glass over footprints, the doctor treats someone on the ground
@@ -222,15 +205,7 @@ function boy(t){
 }
 function people(t){
   const k=Math.max(.6,Math.min(1.3,W/750,H/650)),y=H-12,sway=Math.sin(t*1.6);
-  g.save();g.translate(Math.max(62*k,W*.09),y);g.scale(k,k);
-  limb('#1b1410',13,[[-20,0],[-12,-28],[-22,-50]]);limb('#1b1410',13,[[18,0],[20,-32],[-12,-48]]);
-  shape(g,'#8a6a43',[[-42,-42],[4,-40],[14,-92],[-14,-100]]);disc(g,4,-112,13,'#d9a57c');
-  box(g,-19,-124,47,6,'#4a3420');shape(g,'#4a3420',[[-8,-122],[-4,-142],[18,-142],[22,-122]]);
-  const gx=52+sway*16,gy=-50+Math.cos(t*3.2)*5;
-  limb('#8a6a43',10,[[4,-84],[30,-62],[gx-12,gy+10]]);limb('#e8c97a',4,[[gx-12,gy+10],[gx-5,gy+4]]);
-  glow(g,gx+4,gy-4,30,'#bfeaff66');limb('#e8c97a',4,Array.from({length:17},(_,i)=>[gx+6+14*Math.cos(i/8*Math.PI),gy-6+14*Math.sin(i/8*Math.PI)]));
-  for(let i=0;i<3;i++){g.globalAlpha=.35+.35*Math.max(0,Math.sin(t*2-i));disc(g,48+i*20,-4+(i%2)*6,4,'#e8c97a')}
-  g.globalAlpha=1;g.restore();
+  const d=wide?sc:Math.min(.75,H/1100);sprite(det,wide?Math.max(4,ox+90*sc):4,H,d,t);
   const press=Math.max(0,Math.sin(t*5))*6;
   g.save();g.translate(W*.5,y);g.scale(k,k);
   glow(g,0,-30,75,'#5dff9b22');
@@ -245,13 +220,13 @@ function people(t){
 function frame(ms){
   const t=ms/1000,dt=Math.min(.05,t-prev);prev=t;
   g.drawImage(still,0,0,W,H);
-  const drift=(t*7)%W;g.drawImage(clouds,drift,0,W,H);g.drawImage(clouds,drift-W,0,W,H);
-  glints.forEach(([x,y,w,col,p])=>{g.globalAlpha=.16+.16*Math.sin(t*2+p+y);box(g,x-w/2+Math.sin(t*1.5+y*.2)*3,y,w,2,col)});g.globalAlpha=1;
-  lit.forEach(([x,y,col,p])=>{if(Math.sin(t*.5+p*3)>.6)box(g,x,y,8,13,col)});
-  for(let i=0;i<3;i++)glow(g,W*(.5+.6*Math.sin(t*.07+i*2.1)),H*(.8+i*.06),Math.max(160,W*.25),'#8d90b81c');
+  glints.forEach(([x,y,w,col,p])=>{g.globalAlpha=.1+.1*Math.sin(t*2+p);box(g,x+Math.sin(t*1.5+p)*4,y,w,2,col)});g.globalAlpha=1;
+  glow(g,ox+1663*sc,oy+495*sc,(75+Math.sin(t*9)*3+Math.sin(t*2)*6)*sc,'#ffc25a55');
+  glow(g,ox+329*sc,oy+135*sc,(150+Math.sin(t*.8)*14)*sc,'#9fc0ff26');
+  for(let i=0;i<3;i++)glow(g,W*(.5+.6*Math.sin(t*.07+i*2.1)),oy+849*sc*(.72+i*.07),Math.max(160,W*.22),'#5d7fd01c');
   g.strokeStyle='#b9c6ff40';g.lineWidth=1;g.beginPath();
   rain.forEach(r=>{r[1]+=r[2]*dt;r[0]-=r[2]*dt*.15;if(r[1]>H){r[1]=-20;r[0]=Math.random()*(W+100)}g.moveTo(r[0],r[1]);g.lineTo(r[0]-2.5,r[1]+16)});
-  g.stroke();boy(t);boss();people(t);requestAnimationFrame(frame);
+  g.stroke();boy(t);boss(t);people(t);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // Shrinks a screen that is too tall or wide, so nothing ever scrolls
@@ -683,6 +658,13 @@ http.createServer((req, res) => {
       catch { send(res, { error: 'Bad request' }); }
     });
     return;
+  }
+  const file = url.pathname.slice(1);
+  if (['bg.jpg', 'detective.png', 'boss.png'].includes(file)) {
+    return fs.readFile(__dirname + '/' + file, (err, data) => {
+      res.writeHead(err ? 404 : 200, { 'content-type': file.endsWith('jpg') ? 'image/jpeg' : 'image/png', 'cache-control': 'max-age=3600' });
+      res.end(data);
+    });
   }
   send(res, PAGE, 'text/html');
 }).listen(process.env.PORT || 3000);
