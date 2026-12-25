@@ -185,9 +185,15 @@ function draw(s){
   }
   if(!s.started){flipped=false;tab='card';lastStep=null;lobby(s);return}
   if(s.step!==lastStep){lastStep=s.step;draft='';if(s.step&&(s.host||s.step===s.role))tab=s.step;else if(!s.host)tab='card'}
-  el('p',s.name+(s.host?' (المدير)':'')+'، الليلة '+s.night);
+  el('p',s.name+(s.host?' (المدير)':'')+(s.mode==='cards'?'':'، الليلة '+s.night));
   if(s.news)el('h2',s.news,app,'new');
   const name=id=>(s.all.find(p=>p.id===id)||{}).name||'—';
+  if(s.host&&s.mode==='cards'){
+    const list=el('div','',app,'list');
+    s.all.forEach(x=>el('div',x.name+' - '+NAMES[x.role],list,'tile'));
+    button('انهاء اللعبة',()=>call('reset'));
+    return;
+  }
   if(s.host){
     const r=s.step,p=s.picks;
     if(r){
@@ -252,6 +258,10 @@ function lobby(s){
     if(!p.host&&(s.host||s.owner))button('مدير',()=>call('host',{id:p.id}),t).ariaLabel='اجعله المدير';
     if(!p.host&&!p.owner&&s.host)button('احذف',()=>call('remove',{id:p.id}),t).ariaLabel='احذف';
   });
+  if(s.owner){
+    const row=el('div','',app,'tabs');
+    [['cards','البطاقات فقط'],['full','اللعبة الكاملة']].forEach(([m,t])=>button(t,()=>call('mode',{mode:m}),row,s.mode===m?'on':''));
+  }else el('p',s.mode==='cards'?'نوع اللعبة: البطاقات فقط':'نوع اللعبة: كاملة');
   if(!s.host){el('p','انتظر المدير ليبدا اللعبة');return}
   const grid=el('div','',app,'roles');
   ROLES.forEach(r=>{
@@ -286,7 +296,7 @@ const send = (res, data, type = 'application/json') => {
 // Builds only what this one person is allowed to see
 function view(code, room, me) {
   const host = me.id === room.host;
-  const s = { room: code, name: me.name, host, owner: me.id === room.owner, started: room.started, round: room.round };
+  const s = { room: code, name: me.name, host, owner: me.id === room.owner, started: room.started, round: room.round, mode: room.mode || 'full' };
   if (host) s.bots = room.players.filter(p => p.bot).map(p => ({ name: p.name, token: p.token }));
   if (!room.started) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
@@ -385,9 +395,10 @@ function act(action, body) {
   const host = me && me.id === room.host;
   if (me && room.started && (action === 'say' || action === 'pick')) return play(action, body, room, me, host);
   // The link sender can also pick the manager, but only between rounds
-  if (!me || !(host || (action === 'host' && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
+  if (!me || !(host || ((action === 'host' || action === 'mode') && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
   if (action === 'reset') { room.started = false; room.players.forEach(p => p.role = null); }
   else if (room.started && action === 'open') {
+    if (room.mode === 'cards') return { error: 'غير مسموح' };
     if (room.step || room.done.includes(body.role) || !['mafia', 'doctor', 'detective'].includes(body.role)) return { error: 'غير مسموح' };
     room.step = body.role; room.news = '';
     botTurn(room);
@@ -415,6 +426,10 @@ function act(action, body) {
     const total = room.players.length - 1, mafia = Math.max(1, Math.floor(total / 4));
     const doctor = total > 1 ? 1 : 0, detective = total > 2 ? 1 : 0;
     room.counts = { mafia: Math.min(mafia, total), doctor, detective, boy: 0 };
+  }
+  else if (action === 'mode') {
+    if (me.id !== room.owner) return { error: 'صاحب اللعبة فقط' };
+    room.mode = body.mode === 'cards' ? 'cards' : 'full';
   }
   else if (action === 'host') { if (room.players.some(p => p.id === body.id)) room.host = body.id; }
   else if (action === 'remove') room.players = room.players.filter(p => p.id !== body.id || p.id === room.host || p.id === room.owner);
