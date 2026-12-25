@@ -158,7 +158,7 @@ function draw(s){
       button('✅ تاكيد',()=>call('confirm'),app,'go big');
       chat(r,s.chats[r]);
     }else{
-      const next=['mafia','doctor','detective'].find(x=>!s.done.includes(x));
+      const next=['mafia','doctor','detective'].find(x=>!s.done.includes(x)&&s.all.some(p=>p.role===x));
       const list=el('div','',app,'list');
       s.all.forEach(x=>el('div',(x.alive?ICONS[x.role]:'💀')+' '+x.name+(x.quiet?' 🤐':''),list,'tile'));
       if(next)button(ICONS[next]+' صحي '+NAMES[next],()=>call('open',{role:next}),app,'go big');
@@ -219,8 +219,8 @@ function lobby(s){
     button('−',()=>call('settings',{role:r,delta:-1}),t);
   });
   const need=s.players.length-1,total=ROLES.reduce((a,r)=>a+s.counts[r],0);
-  el('p','الادوار: '+total+' / اللاعبون بدون المدير: '+need);
-  button('🎴 وزع الادوار',()=>call('start'),app,'go').disabled=total!==need||need<1;
+  el('p',total>need?'الادوار اكثر من اللاعبين ('+total+' / '+need+')':'الباقي يصير ولد: '+(need-total));
+  button('🎴 وزع الادوار',()=>call('start'),app,'go').disabled=total>need||need<1;
 }
 async function refresh(){
   if(!token)return;
@@ -346,7 +346,7 @@ function act(action, body) {
     if (r === 'doctor') room.lastSave = k.save || null;
     room.done.push(r); room.step = null;
   } else if (room.started && action === 'morning') {
-    if (room.step || !room.done.includes('mafia')) return { error: 'اكمل دور المافيا اولا' };
+    if (room.step || (!room.done.includes('mafia') && room.players.some(p => p.role === 'mafia'))) return { error: 'اكمل دور المافيا اولا' };
     const { kill, silence, save } = room.picks;
     const dead = kill !== save && room.players.find(p => p.id === kill);
     if (dead) dead.dead = true;
@@ -370,7 +370,8 @@ function act(action, body) {
   } else if (action === 'start') {
     const playing = room.players.filter(p => p.id !== room.host);
     const deck = ROLES.flatMap(r => Array(room.counts[r]).fill(r));
-    if (!playing.length || deck.length !== playing.length) return { error: 'عدد الادوار يجب ان يساوي عدد اللاعبين' };
+    if (!playing.length || deck.length > playing.length) return { error: 'الادوار اكثر من عدد اللاعبين' };
+    while (deck.length < playing.length) deck.push('boy');
     for (let i = deck.length - 1; i > 0; i--) {
       const j = crypto.randomInt(i + 1);
       [deck[i], deck[j]] = [deck[j], deck[i]];
