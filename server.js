@@ -5,16 +5,37 @@ const rooms = new Map();
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Mafia night</title><style>
-body{margin:0;background:#17121f;color:#f3ead8;font:18px/1.5 Georgia,serif}
-main{max-width:26rem;margin:auto;padding:1.5rem}
-h1{font-size:2.6rem;margin:.5rem 0}
-input,button{font:inherit;border-radius:6px;border:1px solid #6b5b80;padding:.6rem .8rem}
-input[type=text]{width:100%;box-sizing:border-box;margin-bottom:.8rem}
-button{background:#b3263a;color:#fff;cursor:pointer}
-button:disabled{opacity:.4}
-.row{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:.4rem 0}
-.row span{flex:1;text-transform:capitalize}
-#card{width:100%;min-height:15rem;background:#f3ead8;color:#17121f;font-size:1.8rem;user-select:none;-webkit-user-select:none;touch-action:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(#090b1f,#24143a 60%,#4a1530) fixed;color:#f6ead0;font:18px/1.5 Georgia,serif}
+body:before{content:"";position:fixed;top:5vh;right:8vw;width:74px;height:74px;border-radius:50%;background:#ffe9ad;box-shadow:0 0 50px 14px #ffe9ad55;animation:glow 4s ease-in-out infinite alternate}
+body:after{content:"";position:fixed;left:0;right:0;bottom:0;height:22vh;background:#06050d;clip-path:polygon(0 45%,8% 45%,8% 20%,17% 20%,17% 60%,28% 60%,28% 5%,36% 5%,36% 50%,49% 50%,49% 30%,58% 30%,58% 65%,70% 65%,70% 12%,79% 12%,79% 48%,90% 48%,90% 28%,100% 28%,100% 100%,0 100%)}
+main{position:relative;z-index:1;max-width:27rem;margin:auto;padding:3rem 1.2rem 26vh}
+h1{font-size:3.2rem;line-height:1;margin:0 0 1.5rem;text-shadow:0 4px 0 #a3172f,0 0 30px #ff335577}
+.in{animation:in .5s ease both}
+input,button{font:inherit;border-radius:12px;border:1px solid #ffffff33;padding:.7rem 1rem;color:#f6ead0;background:#0d0b1dcc}
+input{width:100%;margin-bottom:.8rem}
+button{cursor:pointer;background:linear-gradient(#e0314f,#8f1029);box-shadow:0 5px 0 #4c0716;transition:transform .12s,box-shadow .12s,filter .2s}
+button:hover{filter:brightness(1.15)}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #4c0716}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe9ad}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;align-items:center;gap:.6rem;margin:.6rem 0;padding:.6rem .8rem;background:#0d0b1dbb;border:1px solid #ffffff22;border-radius:14px;backdrop-filter:blur(6px)}
+.row span{flex:1;text-transform:capitalize;overflow-wrap:anywhere}
+.row b{min-width:1.5rem;text-align:center}
+#go{width:100%;margin-top:.6rem}
+#go:enabled{animation:pulse 1.4s infinite}
+#card{display:block;width:100%;height:25rem;padding:0;background:none;border:0;box-shadow:none;perspective:900px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;animation:deal .8s cubic-bezier(.2,1.3,.4,1) both}
+#card:active{transform:none;box-shadow:none}
+.flip{display:block;position:relative;height:100%;transform-style:preserve-3d;transition:transform .5s}
+.open .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1rem;padding:1rem;border-radius:22px;border:6px double #e8c97a;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:repeating-linear-gradient(45deg,#3a0d22 0 14px,#2a0919 14px 28px);font-size:1.4rem}
+.back{transform:rotateY(180deg);background:#f6ead0;color:#1b1030}
+.icon{font-size:5rem;line-height:1.2}
+@keyframes in{from{opacity:0;transform:translateY(18px)}}
+@keyframes deal{from{opacity:0;transform:translateY(-60vh) rotate(-35deg) scale(.4)}}
+@keyframes pulse{50%{filter:brightness(1.35);transform:scale(1.03)}}
+@keyframes glow{to{box-shadow:0 0 80px 28px #ffe9ad44}}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
 </style></head><body><main><h1>Mafia night</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const app=document.getElementById('app'),msg=document.getElementById('msg');
@@ -43,18 +64,28 @@ function home(){
   const n=el('input');n.type='text';n.placeholder='Your name';n.maxLength=20;
   button(room?'Join game':'Create game',()=>enter(room?'join':'create',n.value));
 }
+const ICONS={mafia:'🔪',doctor:'🩺',detective:'🕵️',boy:'👦'};
+let screen='',seen=new Set();
 function draw(s){
   app.textContent='';
+  const now=s.started?'game'+s.round:'lobby';
+  if(now!==screen){screen=now;app.className='';void app.offsetWidth;app.className='in'}
   if(s.started){
-    el('p',s.name+', round '+s.round);
-    if(s.all){
-      el('p','You are the narrator. Keep this screen to yourself.');
-      s.all.forEach(p=>el('p',p.name+': '+p.role));
-    }else if(s.role){
-      const c=button('Hold to see your role',()=>{});c.id='card';
-      const hide=()=>c.textContent='Hold to see your role';
-      c.onpointerdown=()=>c.textContent='You are: '+s.role.toUpperCase()+(s.team.length?'. Other mafia: '+s.team.join(', '):'');
-      c.onpointerup=c.onpointerleave=c.onpointercancel=hide;
+    el('p',s.name+', round '+s.round+'. Night falls...');
+    if(s.role){
+      const c=button('',()=>{});c.id='card';c.ariaLabel='Hold to see your role';
+      const flip=el('span','',c);flip.className='flip';
+      const front=el('span','',flip);front.className='face';
+      el('span','🌙',front).className='icon';el('span','Hold to see your role',front);
+      const back=el('span','',flip);back.className='face back';
+      let timer;
+      const show=()=>{clearTimeout(timer);back.textContent='';
+        el('span',ICONS[s.role],back).className='icon';el('b',s.role.toUpperCase(),back);
+        if(s.team.length)el('span','Other mafia: '+s.team.join(', '),back);
+        c.classList.add('open');if(navigator.vibrate)navigator.vibrate(40)};
+      const hide=()=>{c.classList.remove('open');timer=setTimeout(()=>back.textContent='',500)};
+      c.onpointerdown=show;c.onpointerup=c.onpointerleave=c.onpointercancel=c.onblur=hide;
+      c.onkeydown=e=>{if(e.key===' '||e.key==='Enter')show()};c.onkeyup=hide;
       c.oncontextmenu=e=>e.preventDefault();
     }else el('p','This round started without you. Wait for the next one.');
     if(s.host)button('End round and go to lobby',()=>api('reset').then(refresh));
@@ -68,24 +99,22 @@ function draw(s){
   el('h2','Players ('+s.players.length+')');
   s.players.forEach(p=>{
     const row=el('div');row.className='row';
-    el('span',p.name+(p.host?' (host)':''),row);
+    el('span',(p.host?'👑 ':'🎭 ')+p.name,row);
+    if(!seen.has(p.id)){seen.add(p.id);row.classList.add('in')}
     if(s.host&&!p.host)button('Remove',()=>api('remove',{id:p.id}).then(refresh),row);
   });
   if(!s.host){el('p','Waiting for the host to start.');return}
   el('h2','Roles');
   ROLES.forEach(r=>{
     const row=el('div');row.className='row';
-    el('span',r,row);
+    el('span',ICONS[r]+' '+r,row);
     button('−',()=>api('settings',{role:r,delta:-1}).then(refresh),row).ariaLabel='Fewer '+r;
     el('b',s.counts[r],row);
     button('+',()=>api('settings',{role:r,delta:1}).then(refresh),row).ariaLabel='More '+r;
   });
-  const label=el('label');const box=el('input','',label);box.type='checkbox';box.checked=s.narrator;
-  box.onchange=()=>api('settings',{narrator:box.checked}).then(refresh);
-  label.append(' I am the narrator (no role for me)');
-  const need=s.players.length-(s.narrator?1:0),total=ROLES.reduce((a,r)=>a+s.counts[r],0);
+  const need=s.players.length,total=ROLES.reduce((a,r)=>a+s.counts[r],0);
   el('p','Roles chosen: '+total+'. Players needing a role: '+need+'.');
-  button('Give out roles',()=>api('start').then(refresh)).disabled=total!==need||need<1;
+  const go=button('Deal the roles',()=>api('start').then(refresh));go.id='go';go.disabled=total!==need;
 }
 async function refresh(){
   if(!token)return;
@@ -116,9 +145,7 @@ function view(code, room, me) {
   const s = { room: code, name: me.name, host, started: room.started, round: room.round };
   if (!room.started) {
     s.players = room.players.map((p, i) => ({ id: p.id, name: p.name, host: i === 0 }));
-    if (host) { s.counts = room.counts; s.narrator = room.narrator; }
-  } else if (host && room.narrator) {
-    s.all = room.players.filter(p => p.role).map(p => ({ name: p.name, role: p.role }));
+    if (host) { s.counts = room.counts; }
   } else {
     s.role = me.role;
     s.team = me.role === 'mafia' ? room.players.filter(p => p !== me && p.role === 'mafia').map(p => p.name) : [];
@@ -134,7 +161,7 @@ function act(action, body) {
     if (action === 'create') {
       if (rooms.size > 500) return { error: 'Server is full. Try again later.' };
       do code = crypto.randomBytes(3).toString('hex').toUpperCase(); while (rooms.has(code));
-      rooms.set(code, { players: [], started: false, round: 0, narrator: false, counts: { mafia: 1, doctor: 1, detective: 1, boy: 1 } });
+      rooms.set(code, { players: [], started: false, round: 0, counts: { mafia: 1, doctor: 1, detective: 1, boy: 1 } });
     }
     const room = rooms.get(code);
     if (!room) return { error: 'That room no longer exists. Create a new game.' };
@@ -151,9 +178,8 @@ function act(action, body) {
   else if (action === 'remove') room.players = room.players.filter((p, i) => i === 0 || p.id !== body.id);
   else if (action === 'settings') {
     if (ROLES.includes(body.role)) room.counts[body.role] = Math.max(0, Math.min(30, room.counts[body.role] + (body.delta > 0 ? 1 : -1)));
-    if (typeof body.narrator === 'boolean') room.narrator = body.narrator;
   } else if (action === 'start') {
-    const playing = room.players.slice(room.narrator ? 1 : 0);
+    const playing = room.players;
     const deck = ROLES.flatMap(r => Array(room.counts[r]).fill(r));
     if (!playing.length || deck.length !== playing.length) return { error: 'The number of roles must match the number of players.' };
     for (let i = deck.length - 1; i > 0; i--) {
