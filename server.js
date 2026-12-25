@@ -16,7 +16,7 @@ h2,p{margin:0;text-align:center;font-size:1rem}
 input,button{font:inherit;border-radius:12px;border:1px solid #ffffff33;padding:.5rem .8rem;color:#f6ead0;background:#0d0b1dcc}
 button{cursor:pointer;background:linear-gradient(#e0314f,#8f1029);transition:transform .15s,filter .2s}
 button:hover{filter:brightness(1.2)}button:active{transform:scale(.93)}button:disabled{opacity:.35}
-.list{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:.4rem;align-content:start}
+.list{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:.4rem;align-content:start}
 .tile{display:flex;align-items:center;gap:.3rem;padding:.35rem .5rem;border-radius:12px;background:#0d0b1dbb;border:1px solid #ffffff22}
 .tile span{flex:1;overflow-wrap:anywhere}.tile button{padding:.15rem .55rem}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
@@ -73,11 +73,11 @@ main{z-index:1}
 #app>p,#app>h2,h1{text-shadow:0 2px 6px #000,0 0 14px #000}
 #app input{background:#0d0b1de6}
 @media (min-height:700px){main{padding-bottom:18vh}}
-#app{overflow:auto;padding:0 .4rem .4rem}.list{min-height:5rem}
+#app{padding:0 .4rem .4rem}.list{min-height:5rem}
 .roles{grid-template-columns:repeat(4,1fr);gap:.25rem}
 .roles .tile{padding:.25rem .1rem;gap:.1rem}.roles .tile button{padding:0 .4rem}.roles b{min-width:1.1rem}
-html,body{overflow:hidden}main{overflow:hidden}
-#app{overflow:hidden}.list{flex:1 0 auto;min-height:0;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+html,body{overflow:hidden}
+.list{flex:1 0 auto;min-height:0;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 #app.measure *{animation:none!important}
 .reveal{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;overflow:hidden;background:radial-gradient(#5c0d1af5,#05040bfa 70%);animation:fadein .4s,shake .5s 1.4s}
 .reveal h2{font-size:1.8rem;animation:boom .8s cubic-bezier(.2,1.8,.4,1) both}
@@ -90,6 +90,10 @@ html,body{overflow:hidden}main{overflow:hidden}
 @keyframes turn{from{transform:rotateY(0)}to{transform:rotateY(540deg)}}
 @keyframes shake{20%,60%{transform:translateX(-12px)}40%,80%{transform:translateX(12px)}}
 @keyframes confetti{0%{opacity:1}100%{opacity:1;transform:translateY(115vh) rotate(720deg)}}
+h1{color:#dcecff;text-shadow:0 2px 0 #3d6fd6,0 0 18px #4f8dff,0 4px 8px #000}
+h1:before{content:"👑";display:block;font-size:1.1rem;line-height:1}
+button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-shadow:0 0 12px #ff1f4c99,0 3px 0 #5a0218}
+#app .tile{background:#07103ae6;border:2px solid #2f5bd0;box-shadow:0 0 8px #2f6bff55}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -161,23 +165,37 @@ function box(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
 function disc(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
 function glow(c,x,y,r,col){const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,'transparent');box(c,x-r,y-r,r*2,r*2,q)}
 function shape(c,col,p){c.fillStyle=col;c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.fill()}
+const clouds=document.createElement('canvas');let glints=[];
+const R=(a,b)=>a+Math.random()*(b-a);
 function size(){
-  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=still.width=W*D;cv.height=still.height=H*D;
+  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
   const c=still.getContext('2d');c.setTransform(D,0,0,D,0,0);g.setTransform(D,0,0,D,0,0);
-  const hz=H*.82,sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#05060f');sky.addColorStop(.6,'#151a33');sky.addColorStop(1,'#3a1a30');box(c,0,0,W,H,sky);
-  const mx=Math.max(50,W*.16),my=H*.14;glow(c,mx,my,150,'#f3e3b055');disc(c,mx,my,34,'#f3e3b0');disc(c,mx-10,my-8,7,'#e0cd95');disc(c,mx+12,my+10,5,'#e0cd95');
+  const hz=H*.78,sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#040a24');sky.addColorStop(.55,'#0e2670');sky.addColorStop(1,'#213f8f');box(c,0,0,W,H,sky);
+  for(let i=0;i<90;i++)box(c,R(0,W),R(0,hz*.6),1.5,1.5,'#cfe0ff88');
+  const k=clouds.getContext('2d');k.setTransform(D,0,0,D,0,0);
+  for(let n=0;n<11;n++){const x=R(0,W),y=R(H*.05,H*.42),w=R(60,170);for(let i=0;i<14;i++){const px=x+R(-w,w),py=y+R(-18,18),r=R(22,55);for(const o of [0,-W,W]){glow(k,px+o,py,r,'#4f78d033');glow(k,px+o,py+14,r,'#050c2c2e')}}}
+  const mx=W*.18,my=H*.17,mr=Math.max(30,Math.min(W,H)*.075);
+  glow(c,mx,my,mr*3.5,'#8fb4ff66');disc(c,mx,my,mr,'#eef4ff');c.save();c.beginPath();c.arc(mx,my,mr,0,7);c.clip();
+  for(let i=0;i<22;i++)glow(c,mx+R(-mr,mr),my+R(-mr,mr),R(mr*.08,mr*.26),'#7f94c455');c.restore();
   lit=[];
-  [[.34,'#141830',.25],[.22,'#0b0d1c',.45]].forEach(([tall,col,chance])=>{for(let x=-10;x<W;){const w=60+Math.random()*60,h=H*(.08+Math.random()*tall),y=hz-h;
-    box(c,x,y,w,h,col);shape(c,col,[[x-4,y],[x+w/2,y-18-Math.random()*20],[x+w+4,y]]);
-    for(let i=x+12;i<x+w-14;i+=20)for(let j=y+14;j<hz-24;j+=30)if(Math.random()<chance*.5){box(c,i,j,8,13,'#e8a94f');if(lit.length<14&&Math.random()<.15)lit.push([i,j,col,Math.random()*9])}
-    x+=w}});
-  box(c,0,hz,W,H-hz,'#07070d');
-  for(let i=0;i<40;i++)box(c,Math.random()*W,hz+6+Math.random()*(H-hz),8+Math.random()*30,1,'#e8a94f22');
-  // Street lamp, and the boss waiting under it
-  const lx=W-Math.max(55,W*.14),k=Math.max(.7,Math.min(1.5,H/750)),top=H-250*k;
-  shape(c,'#f6c96a1c',[[lx-10,top+14],[lx+10,top+14],[lx+90*k,H],[lx-90*k,H]]);glow(c,lx,top+8,70,'#ffd27a88');
-  box(c,lx-3,top,6,H-top,'#030306');shape(c,'#030306',[[lx-18,top+8],[lx-8,top-8],[lx+8,top-8],[lx+18,top+8]]);
-  rain=Array.from({length:Math.min(110,W/8|0)},()=>[Math.random()*W,Math.random()*H,450+Math.random()*350]);
+  [[.2,.36,'#122257',.12],[.1,.3,'#080f2c',.3]].forEach(([lo,hi,col,chance])=>{for(let x=-10;x<W;){const w=R(55,115),h=H*R(lo,hi),y=hz-h;
+    box(c,x,y,w,h,col);box(c,x-3,y,w+6,5,col);box(c,x,y,2,h,'#3c5cb044');
+    if(Math.random()<.5)box(c,x+R(5,w-25),y-R(8,20),R(10,24),22,col);
+    if(Math.random()<.18){const tx=x+w*.3;box(c,tx,y-30,26,20,col);shape(c,col,[[tx-2,y-30],[tx+13,y-42],[tx+28,y-30]]);box(c,tx+3,y-12,3,12,col);box(c,tx+20,y-12,3,12,col)}
+    for(let i=x+10;i<x+w-16;i+=19)for(let j=y+16;j<hz-34;j+=29){if(Math.random()<chance){box(c,i,j,11,17,'#ffb94a');box(c,i+5,j,1.5,17,col);box(c,i,j+8,11,1.5,col);glow(c,i+5,j+8,16,'#ff9d2e33');if(lit.length<16&&Math.random()<.12)lit.push([i,j,col,R(0,9)])}else box(c,i,j,11,17,'#1c2f6e55')}
+    x+=w+R(0,6)}});
+  // Stone wall, then the wet street with reflected light
+  box(c,0,hz-16,W,16,'#0b1330');for(let x=0;x<W;x+=34)box(c,x,hz-16,32,4,'#2a3c72');
+  const road=c.createLinearGradient(0,hz,0,H);road.addColorStop(0,'#14275c');road.addColorStop(1,'#030716');box(c,0,hz,W,H-hz,road);
+  glints=[];for(let i=0;i<W/28;i++){const x=R(0,W),warm=Math.random()<.65,col=warm?'#ffae3d':'#5c8cff';for(let y=hz+4;y<H;y+=R(5,11))glints.push([x+R(-5,5),y,R(5,22),col,R(0,9)])}
+  for(let i=0;i<60;i++)box(c,R(0,W),R(hz,H),R(20,70),1,'#000a');
+  [0,W].forEach(x=>{for(let i=0;i<45;i++)disc(c,x+R(-70,70),H+R(-55,15),R(7,18),'#02040c')});
+  rain=Array.from({length:Math.min(130,W/7|0)},()=>[R(0,W),R(0,H),R(450,800)]);
+  // Warm lamp
+  const lx=W-Math.max(55,W*.14),q=Math.max(.7,Math.min(1.5,H/750)),top=H-270*q;
+  glow(c,lx,top+14,170*q,'#ff9a2e66');shape(c,'#ffb03a1c',[[lx-14,top+28],[lx+14,top+28],[lx+100*q,H],[lx-100*q,H]]);
+  box(c,lx-3,top+30,6,H-top,'#02030a');shape(c,'#02030a',[[lx-22,top+4],[lx,top-14],[lx+22,top+4]]);
+  shape(c,'#ffd989',[[lx-16,top+4],[lx+16,top+4],[lx+10,top+30],[lx-10,top+30]]);box(c,lx-1,top+4,2,26,'#3a2408');glow(c,lx,top+16,45,'#ffe2a0cc');
 }
 addEventListener('resize',size);size();
 // The mafia boss is painted every frame so the boy passes behind him
@@ -227,6 +245,8 @@ function people(t){
 function frame(ms){
   const t=ms/1000,dt=Math.min(.05,t-prev);prev=t;
   g.drawImage(still,0,0,W,H);
+  const drift=(t*7)%W;g.drawImage(clouds,drift,0,W,H);g.drawImage(clouds,drift-W,0,W,H);
+  glints.forEach(([x,y,w,col,p])=>{g.globalAlpha=.16+.16*Math.sin(t*2+p+y);box(g,x-w/2+Math.sin(t*1.5+y*.2)*3,y,w,2,col)});g.globalAlpha=1;
   lit.forEach(([x,y,col,p])=>{if(Math.sin(t*.5+p*3)>.6)box(g,x,y,8,13,col)});
   for(let i=0;i<3;i++)glow(g,W*(.5+.6*Math.sin(t*.07+i*2.1)),H*(.8+i*.06),Math.max(160,W*.25),'#8d90b81c');
   g.strokeStyle='#b9c6ff40';g.lineWidth=1;g.beginPath();
@@ -245,9 +265,12 @@ function fit(){
 new MutationObserver(fit).observe(app,{childList:true,subtree:true,characterData:true});
 addEventListener('resize',fit);document.fonts.ready.then(fit);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
+let dealt=0,shownRound=0;
 function card(s){
-  const c=button('',()=>{flipped=!flipped;c.classList.toggle('open',flipped);fill();if(navigator.vibrate)navigator.vibrate(30)},app);
+  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();if(navigator.vibrate)navigator.vibrate(30)},app);
   c.id='card';if(flipped)c.className='open';
+  // spin in only once per game, after the round announcement
+  if(dealt===s.game)c.style.animation='none';else{dealt=s.game;c.style.animationDelay='1.8s'}
   const flip=el('span','',c,'flip'),front=el('span','',flip,'face');
   el('span','🌙',front,'icon');el('span','اضغط لقلب البطاقة',front);
   const back=el('span','',flip,'face back');
@@ -285,23 +308,33 @@ function tabs(items){
   items.forEach(([k,label])=>button(label,()=>{tab=k;draft='';draw(S)},bar,tab===k?'on':''));
 }
 function draw(s){
-  const key=[s.result,testOpen,s.started,s.night,s.step,s.news,tab].join();
+  const key=[s.result,testOpen,s.started,s.night,s.step,s.news,s.voting,tab].join();
   app.className=key===scene?'':'scene';
   if(S&&key!==scene){
-    if(s.started&&!S.started)splash('🎴','بدات اللعبة');
-    else if(s.role==='detective'&&s.result&&s.result!==S.result)splash('🕵️',s.result);
+    if(s.role==='detective'&&s.result&&s.result!==S.result)splash('🕵️',s.result);
     else if(s.step&&s.step!==S.step)splash(ICONS[s.step],NAMES[s.step]+' اصحى');
     else if(s.news&&s.news!==S.news)splash('☀️',s.news);
   }
   if(S&&s.started&&s.out&&s.out.n!==(S.out&&S.out.n))reveal(s.out);
   if(S&&s.winner&&!S.winner)setTimeout(()=>splash('🏆',s.winner),s.out?5500:2000);
+  if(s.started){
+    if(!S||S.game!==s.game){
+      let seenCard=0;try{seenCard=Number(localStorage.getItem('f-'+room))}catch(e){}
+      flipped=seenCard===s.game;dealt=flipped?s.game:0;shownRound=S?0:s.night;
+    }
+    // a new round begins once voting and the boy's drag are over
+    if(!s.voting&&!s.drag&&!s.winner&&s.night>shownRound){
+      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?5500:2000;
+      setTimeout(()=>splash('🎴','الجولة '+n+' بدات'),wait);
+    }
+  }
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
   app.textContent='';
   if(s.owner){
     if(testOpen){testPanel(s);return}
     button('تجربة',()=>{testOpen=true;draw(S)});
   }
-  if(!s.started){flipped=false;tab='card';lastStep=null;lobby(s);return}
+  if(!s.started){flipped=false;dealt=0;tab='card';lastStep=null;lobby(s);return}
   if(s.step!==lastStep){lastStep=s.step;draft='';if(s.step&&(s.host||s.step===s.role))tab=s.step;else if(!s.host)tab='card'}
   el('p',s.name+(s.host?' (المدير)':'')+(s.mode==='cards'?'':'، الليلة '+s.night));
   if(s.news)el('h2',s.news,app,'new');
@@ -321,6 +354,16 @@ function draw(s){
     button('انهاء اللعبة',()=>call('reset'));
     return;
   }
+  if(s.host&&s.voting){
+    el('h2','وقت التصويت');
+    const list=el('div','',app,'list');
+    s.all.filter(x=>x.alive).forEach(x=>button(x.name+' - '+NAMES[x.role],()=>{voteSel=voteSel===x.id?null:x.id;draw(S)},list,voteSel===x.id?'sel':''));
+    const v=s.all.find(x=>x.id===voteSel&&x.alive);
+    button(v?'اخرج '+v.name:'اختر اسم لاخراجه',()=>{voteSel=null;call('vote',{id:v.id})},app,'go big').disabled=!v;
+    button('تخطي، لا احد يخرج',()=>{voteSel=null;call('skip')},app,'big');
+    button('انهاء اللعبة',()=>call('reset'));
+    return;
+  }
   if(s.host){
     const r=s.step,p=s.picks;
     if(r){
@@ -335,12 +378,7 @@ function draw(s){
         s.report.forEach(t=>el('p',t,box));
       }
       const list=el('div','',app,'list');
-      const day=!s.done.length&&!s.winner;
-      s.all.forEach(x=>{const text=x.name+' - '+NAMES[x.role]+(x.alive?'':' (ميت)')+(x.quiet?' (ساكت)':'');
-        if(day&&x.alive)button(text,()=>{voteSel=voteSel===x.id?null:x.id;draw(S)},list,voteSel===x.id?'tile sel':'tile');else el('div',text,list,'tile')});
-      const v=day&&s.all.find(x=>x.id===voteSel&&x.alive);
-      if(day)el('p','بعد التصويت، اضغط على اسم اللاعب لاخراجه');
-      if(v)button('اخرج '+v.name,()=>{voteSel=null;call('vote',{id:v.id})},app,'go big');
+      s.all.forEach(x=>el('div',x.name+' - '+NAMES[x.role]+(x.alive?'':' (ميت)')+(x.quiet?' (ساكت)':''),list,'tile'));
       if(s.winner){}else if(next)button('صحي '+NAMES[next],()=>call('open',{role:next}),app,'go big');
       else button('اعلن النتيجة',()=>call('morning'),app,'go big');
       button('انهاء اللعبة',()=>call('reset'));
@@ -359,6 +397,7 @@ function draw(s){
     }
   }
   if(!s.alive)el('h2','خرجت من اللعبة');
+  if(s.voting)el('h2','وقت التصويت');
   if(s.result)el('h2',s.result,app,'new');
   if(s.role)card(s);else el('p','انتظر اللعبة القادمة');
 }
@@ -434,7 +473,7 @@ function view(code, room, me) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
   } else {
-    s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out;
+    s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.game = room.game;
     s.winner = winner(room);
     if (room.drag) {
       s.drag = { mine: room.drag.by === me.id };
@@ -557,16 +596,20 @@ function act(action, body) {
   if (action === 'reset') { room.started = false; room.players.forEach(p => p.role = null); }
   else if (room.started && action === 'vote') {
     const p = room.players.find(x => x.id === body.id && x.role && !x.dead);
-    if (!p || room.mode === 'cards' || room.step || room.done.length || room.drag || winner(room)) return { error: 'غير مسموح' };
+    if (!p || !room.voting) return { error: 'غير مسموح' };
+    room.voting = false;
     throwOut(room, p);
     const others = room.players.filter(x => x.role && !x.dead);
     if (p.role === 'boy' && others.length) room.drag = { by: p.id, pick: p.bot ? others[crypto.randomInt(others.length)].id : null };
+  } else if (room.started && action === 'skip') {
+    if (!room.voting) return { error: 'غير مسموح' };
+    room.voting = false;
   } else if (room.started && action === 'dragOk') {
     if (!room.drag) return { error: 'غير مسموح' };
     const p = room.players.find(x => x.id === room.drag.pick && !x.dead);
     if (p) throwOut(room, p);
     room.drag = null;
-  } else if (room.started && ['open', 'morning'].includes(action) && (room.drag || winner(room))) {
+  } else if (room.started && ['open', 'morning'].includes(action) && (room.voting || room.drag || winner(room))) {
     return { error: 'غير مسموح' };
   } else if (room.started && action === 'open') {
     if (room.mode === 'cards') return { error: 'غير مسموح' };
@@ -588,7 +631,7 @@ function act(action, body) {
     const quiet = room.players.find(p => p.id === silence && !p.dead);
     room.quiet = quiet ? quiet.id : null;
     room.news = (dead ? 'مات: ' + dead.name : 'لم يمت احد') + (quiet ? ' | ساكت: ' + quiet.name : '');
-    room.report = report(room); room.night++; newNight(room);
+    room.report = report(room); room.night++; newNight(room); room.voting = !winner(room);
   } else if (room.started) return { error: 'الجولة بدات' };
   else if (action === 'bots') {
     if (me.id !== room.owner) return { error: 'صاحب اللعبة فقط' };
@@ -617,7 +660,7 @@ function act(action, body) {
       [deck[i], deck[j]] = [deck[j], deck[i]];
     }
     playing.forEach((p, i) => p.role = deck[i]);
-    room.started = true; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
+    room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
     room.chats = { mafia: [], doctor: [], detective: [] };
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
