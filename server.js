@@ -179,7 +179,7 @@ function draw(s){
   }
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
   app.textContent='';
-  if(s.host){
+  if(s.owner){
     if(testOpen){testPanel(s);return}
     button('تجربة',()=>{testOpen=true;draw(S)});
   }
@@ -297,7 +297,7 @@ const send = (res, data, type = 'application/json') => {
 function view(code, room, me) {
   const host = me.id === room.host;
   const s = { room: code, name: me.name, host, owner: me.id === room.owner, started: room.started, round: room.round, mode: room.mode || 'full' };
-  if (host) s.bots = room.players.filter(p => p.bot).map(p => ({ name: p.name, token: p.token }));
+  if (me.id === room.owner) s.bots = room.players.filter(p => p.bot).map(p => ({ name: p.name, token: p.token }));
   if (!room.started) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
@@ -395,7 +395,7 @@ function act(action, body) {
   const host = me && me.id === room.host;
   if (me && room.started && (action === 'say' || action === 'pick')) return play(action, body, room, me, host);
   // The link sender can also pick the manager, but only between rounds
-  if (!me || !(host || ((action === 'host' || action === 'mode') && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
+  if (!me || !(host || (['host', 'mode', 'bots'].includes(action) && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
   if (action === 'reset') { room.started = false; room.players.forEach(p => p.role = null); }
   else if (room.started && action === 'open') {
     if (room.mode === 'cards') return { error: 'غير مسموح' };
@@ -420,6 +420,7 @@ function act(action, body) {
     room.report = report(room); room.night++; newNight(room);
   } else if (room.started) return { error: 'الجولة بدات' };
   else if (action === 'bots') {
+    if (me.id !== room.owner) return { error: 'صاحب اللعبة فقط' };
     room.players = room.players.filter(p => !p.bot || p.id === room.host);
     const n = Math.max(0, Math.min(Number(body.n) || 0, 20, 30 - room.players.length));
     for (let i = 1; i <= n; i++) room.players.push({ id: crypto.randomUUID(), token: crypto.randomUUID(), name: 'بوت ' + i, role: null, bot: true });
