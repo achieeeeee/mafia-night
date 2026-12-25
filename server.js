@@ -173,6 +173,17 @@ addEventListener('resize',size);size();
 let prev=0;
 function limb(col,w,p){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}
 // The detective sweeps a magnifying glass over footprints, the doctor treats someone on the ground
+function boy(t){
+  const k=Math.max(.6,Math.min(1.3,W/750,H/650)),run=W+260*k,x=W+40*k-((t*32*k+W*.55)%run),step=Math.sin(t*5);
+  g.save();g.translate(x,H-12-58*k);g.scale(k,k);
+  limb('#3b2530',12,[[104,-6],[132,-4+step]]);limb('#7a3b4a',20,[[64,-14],[104,-8]]);disc(g,50,-22,11,'#d9a57c');
+  limb('#d9a57c',7,[[60,-20],[40,-30],[20,-40]]);
+  limb('#22304a',11,[[-2,-40],[-8+step*15,-20],[-12+step*22,0-Math.max(0,step)*7]]);
+  limb('#22304a',11,[[4,-40],[6-step*15,-20],[2-step*22,0-Math.max(0,-step)*7]]);
+  shape(g,'#2f8f6b',[[-10,-38],[14,-40],[2,-78],[-20,-74]]);limb('#2f8f6b',8,[[-4,-66],[8,-52],[20,-40]]);
+  disc(g,-14,-92,13,'#d9a57c');shape(g,'#d12a42',[[-28,-96],[-24,-108],[-8,-110],[0,-96]]);limb('#d12a42',5,[[-28,-96],[-40,-95]]);
+  g.restore();
+}
 function people(t){
   const k=Math.max(.6,Math.min(1.3,W/750,H/650)),y=H-12,sway=Math.sin(t*1.6);
   g.save();g.translate(Math.max(62*k,W*.09),y);g.scale(k,k);
@@ -202,7 +213,7 @@ function frame(ms){
   for(let i=0;i<3;i++)glow(g,W*(.5+.6*Math.sin(t*.07+i*2.1)),H*(.8+i*.06),Math.max(160,W*.25),'#8d90b81c');
   g.strokeStyle='#b9c6ff40';g.lineWidth=1;g.beginPath();
   rain.forEach(r=>{r[1]+=r[2]*dt;r[0]-=r[2]*dt*.15;if(r[1]>H){r[1]=-20;r[0]=Math.random()*(W+100)}g.moveTo(r[0],r[1]);g.lineTo(r[0]-2.5,r[1]+16)});
-  g.stroke();people(t);requestAnimationFrame(frame);
+  g.stroke();boy(t);people(t);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
