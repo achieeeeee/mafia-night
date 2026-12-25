@@ -166,13 +166,17 @@ function size(){
   const lx=W-Math.max(55,W*.14),k=Math.max(.7,Math.min(1.5,H/750)),top=H-250*k;
   shape(c,'#f6c96a1c',[[lx-10,top+14],[lx+10,top+14],[lx+90*k,H],[lx-90*k,H]]);glow(c,lx,top+8,70,'#ffd27a88');
   box(c,lx-3,top,6,H-top,'#030306');shape(c,'#030306',[[lx-18,top+8],[lx-8,top-8],[lx+8,top-8],[lx+18,top+8]]);
-  c.save();c.translate(lx-48*k,H-8);c.scale(k,k);
-  shape(c,'#020204',[[-26,0],[-22,-70],[-30,-78],[-20,-104],[20,-104],[30,-78],[22,-70],[26,0]]);
-  disc(c,0,-116,13,'#020204');box(c,-28,-129,56,6,'#020204');shape(c,'#020204',[[-17,-128],[-13,-148],[13,-148],[17,-128]]);box(c,-16,-134,32,5,'#8f1029');
-  shape(c,'#8f1029',[[-3,-102],[3,-102],[5,-72],[0,-64],[-5,-72]]);c.restore();
   rain=Array.from({length:Math.min(110,W/8|0)},()=>[Math.random()*W,Math.random()*H,450+Math.random()*350]);
 }
 addEventListener('resize',size);size();
+// The mafia boss is painted every frame so the boy passes behind him
+function boss(){
+  const lx=W-Math.max(55,W*.14),k=Math.max(.7,Math.min(1.5,H/750));
+  g.save();g.translate(lx-48*k,H-8);g.scale(k,k);
+  shape(g,'#020204',[[-26,0],[-22,-70],[-30,-78],[-20,-104],[20,-104],[30,-78],[22,-70],[26,0]]);
+  disc(g,0,-116,13,'#020204');box(g,-28,-129,56,6,'#020204');shape(g,'#020204',[[-17,-128],[-13,-148],[13,-148],[17,-128]]);box(g,-16,-134,32,5,'#8f1029');
+  shape(g,'#8f1029',[[-3,-102],[3,-102],[5,-72],[0,-64],[-5,-72]]);g.restore();
+}
 let prev=0;
 function limb(col,w,p){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke()}
 // The detective sweeps a magnifying glass over footprints, the doctor treats someone on the ground
@@ -216,7 +220,7 @@ function frame(ms){
   for(let i=0;i<3;i++)glow(g,W*(.5+.6*Math.sin(t*.07+i*2.1)),H*(.8+i*.06),Math.max(160,W*.25),'#8d90b81c');
   g.strokeStyle='#b9c6ff40';g.lineWidth=1;g.beginPath();
   rain.forEach(r=>{r[1]+=r[2]*dt;r[0]-=r[2]*dt*.15;if(r[1]>H){r[1]=-20;r[0]=Math.random()*(W+100)}g.moveTo(r[0],r[1]);g.lineTo(r[0]-2.5,r[1]+16)});
-  g.stroke();boy(t);people(t);requestAnimationFrame(frame);
+  g.stroke();boy(t);boss();people(t);requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // Shrinks a screen that is too tall or wide, so nothing ever scrolls
