@@ -4,7 +4,7 @@ const ROLES = ['mafia', 'doctor', 'detective', 'boy'];
 const rooms = new Map();
 
 const PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&display=swap"><title>ليلة المافيا</title><style>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&display=swap"><title>Mafia Night | ليلة المافيا</title><meta name="description" content="Mafia Night: a free party game for friends. Create a room, send the link and get your secret role. لعبة المافيا مع اصحابك: انشئ غرفة وارسل الرابط."><style>
 *{box-sizing:border-box}
 body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:linear-gradient(#090b1f,#27133a,#55132c,#090b1f);background-size:100% 300%;animation:sky 14s ease infinite alternate;color:#f6ead0;font:16px/1.4 Tahoma,Arial,sans-serif}
 body:before{content:"";position:fixed;top:2vh;left:7vw;width:54px;height:54px;border-radius:50%;background:#ffe9ad;animation:glow 3s infinite alternate}
@@ -787,7 +787,7 @@ const langs=el('div','',document.body);langs.id='langs';
 function paint(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='en'?'ltr':'rtl';
   [...langs.children].forEach(b=>b.className=b.dataset.lang===lang?'on':'');
-  walk(document.body);document.title=lang==='en'?'Mafia Night':'ليلة المافيا';
+  walk(document.body);document.title=lang==='en'?'Mafia Night':'Mafia Night | ليلة المافيا';
 }
 // old words fade out, new words fade in
 function setLang(k){
