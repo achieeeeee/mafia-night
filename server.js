@@ -165,6 +165,16 @@ img,video,canvas{-webkit-user-drag:none}
 #app>.endgrid,#app>.report{flex-shrink:0}
 .cam.ended #cams{display:none}.cam.ended main{top:0;left:0;right:0;width:auto;max-width:40rem;margin:auto;border:0}
 @keyframes flipover{to{transform:rotateY(180deg)}}
+main{max-width:none}
+#app{width:100%;max-width:64rem;margin:0 auto}
+.endgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}
+.mini{width:clamp(92px,13vw,150px);height:clamp(9rem,30vh,14rem)}
+.cam.ended #bg{display:block}
+.cam.ended main{max-width:none;margin:0;background:#060a2699}
+.nights{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}
+.nights button{min-width:8rem;opacity:.5}.nights .on{opacity:1;box-shadow:0 0 18px #ffd54a;border-color:#ffd54a}
+.story{min-height:6rem;font-size:1.15rem;box-shadow:0 0 25px #e8c97a44}
+.story p{padding:.3rem}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -291,7 +301,7 @@ function people(t){
   g.globalAlpha=1;g.restore();
 }
 function frame(ms){
-  if(document.body.classList.contains('cam'))return requestAnimationFrame(frame);
+  if(document.body.classList.contains('cam')&&!document.body.classList.contains('ended'))return requestAnimationFrame(frame);
   const t=ms/1000,dt=Math.min(.05,t-prev);prev=t;
   g.drawImage(still,0,0,W,H);
   const drift=(t*7)%W;g.drawImage(clouds,drift,0,W,H);g.drawImage(clouds,drift-W,0,W,H);
@@ -488,6 +498,13 @@ function tabs(items){
   const bar=el('div','',app,'tabs');
   items.forEach(([k,label])=>button(label,()=>{tab=k;draft='';draw(S)},bar,tab===k?'on':''));
 }
+function picker(s){
+  el('h2','اختر المدير للعبة الجديدة');
+  const row=el('div','',app,'nights');
+  let pick=(s.people.find(p=>p.me)||{}).id;
+  s.people.forEach(p=>{const b=button(p.name+(p.me?' (انت)':''),()=>{pick=p.id;[...row.children].forEach(x=>x.className=x===b?'on':'')},row,p.me?'on':'')});
+  button('العب مرة اخرى',()=>call('again',{id:pick}),app,'go big');
+}
 function endScreen(s){
   el('h2',s.winner,app,'new');
   const grid=el('div','',app,'endgrid'),wait=Math.max(0,endAt-Date.now())/1000;
@@ -497,11 +514,19 @@ function endScreen(s){
     el('div','؟',f,'side');const b=el('div','',f,'side rear r-'+x.role);
     el('span','',b,'art').innerHTML=ART[x.role];el('b',x.name,b);el('span',NAMES[x.role]+(x.dead?' (خرج)':''),b);
   });
-  if(s.end.log.length){const box=el('div','',app,'report');el('h2','ماذا حدث',box);s.end.log.slice(-14).forEach(t=>el('p',t,box))}
-  if(s.host){button('العب مرة اخرى',()=>call('again'),app,'go big');button('رجوع للوبي',()=>call('reset'))}
+  const nights={};
+  s.end.log.forEach(t=>{const k=t.slice(0,t.indexOf(':'));(nights[k]=nights[k]||[]).push(t.slice(t.indexOf(':')+2))});
+  const keys=Object.keys(nights);
+  if(keys.length){
+    const bar=el('div','',app,'nights'),box=el('div','',app,'report story');
+    const show=k=>{nightTab=k;box.textContent='';nights[k].forEach(t=>el('p',t,box,'new'));[...bar.children].forEach(b=>b.className=b.textContent===k?'on':'')};
+    keys.forEach(k=>button(k,()=>show(k),bar));
+    show(nights[nightTab]?nightTab:keys[0]);
+  }
+  if(s.owner){picker(s);button('رجوع للوبي',()=>call('reset'))}
   else el('p','انتظر المدير');
 }
-let endAt=0;
+let endAt=0,nightTab='';
 function draw(s){
   if(s.winner&&S&&!S.winner)endAt=Date.now()+(s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200);
   if(S&&S.game!==s.game)document.querySelectorAll('.reveal').forEach(x=>x.remove());
@@ -527,6 +552,7 @@ function draw(s){
   }
   const full=!!(s.started&&s.voting&&!s.host);
   if(document.body.classList.contains('voting')!==full){document.body.classList.toggle('voting',full);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
+  if(S&&s.final&&!S.final)setTimeout(()=>splash('⚖️','التصويت الاخير، لازم تختارون واحد'),s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200);
   if(S&&s.started&&s.skips>(S.skips||0))splash('🤝','لم يتم اختيار احد');
   if(document.body.classList.contains('ended')!==!!s.end){document.body.classList.toggle('ended',!!s.end);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
@@ -552,17 +578,17 @@ function draw(s){
   if(s.host&&s.mode==='cards'){
     const list=el('div','',app,'list');
     s.all.forEach(x=>el('div',x.name+' - '+NAMES[x.role],list,'tile'));
-    button('العب مرة اخرى',()=>call('again'),app,'go big');
+    if(s.owner)picker(s);
     button('انهاء اللعبة',()=>call('reset'));
     return;
   }
   if(s.host&&s.voting){
-    el('h2','وقت التصويت');
+    el('h2',s.final?'التصويت الاخير، لازم تختارون واحد':'وقت التصويت');
     const list=el('div','',app,'list');
     s.all.filter(x=>x.alive).forEach(x=>button(x.name+' - '+NAMES[x.role],()=>{voteSel=voteSel===x.id?null:x.id;draw(S)},list,voteSel===x.id?'sel':''));
     const v=s.all.find(x=>x.id===voteSel&&x.alive);
     button(v?'اخرج '+v.name:'اختر اسم لاخراجه',()=>{voteSel=null;call('vote',{id:v.id})},app,'go big').disabled=!v;
-    button('تخطي، لا احد يخرج',()=>{voteSel=null;call('skip')},app,'big');
+    if(!s.final)button('تخطي، لا احد يخرج',()=>{voteSel=null;call('skip')},app,'big');
     button('انهاء اللعبة',()=>call('reset'));
     return;
   }
@@ -609,7 +635,7 @@ function draw(s){
     return;
   }
   if(!s.alive)el('h2','خرجت من اللعبة');
-  if(s.voting)el('h2','وقت التصويت');
+  if(s.voting)el('h2',s.final?'التصويت الاخير، لازم تختارون واحد':'وقت التصويت');
   if(s.result)el('h2',s.result,app,'new');
   if(s.role)card(s);else el('p','انتظر اللعبة القادمة');
 }
@@ -686,7 +712,8 @@ function view(code, room, me) {
     if (host) s.counts = room.counts;
   } else {
     s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.skips = room.skips || 0; s.game = room.game;
-    s.winner = winner(room);
+    s.winner = winner(room); if (s.owner) s.people = room.players.filter(p => !p.bot).map(p => ({ id: p.id, name: p.name, me: p.id === me.id }));
+    s.final = room.voting && finalVote(room);
     const cards = () => room.players.filter(p => p.role).map(p => ({ name: p.name, role: p.role, dead: !!p.dead }));
     if (s.winner) s.end = { cards: cards(), log: room.log };
     // players who are out watch as ghosts (a voted-out boy only after choosing)
@@ -732,6 +759,13 @@ function winner(room) {
   const mafia = alive.filter(p => p.role === 'mafia').length;
   if (!all.some(p => p.role === 'mafia')) return null;
   return !mafia ? 'المدنيين فازوا' : mafia >= alive.length - mafia ? 'المافيا فازت' : null;
+}
+
+// One mafia and two others with no doctor: they must vote now, no skip and no more nights
+function finalVote(room) {
+  const alive = room.players.filter(p => p.role && !p.dead);
+  return room.mode !== 'cards' && !room.drag && alive.length === 3 &&
+    alive.filter(p => p.role === 'mafia').length === 1 && !alive.some(p => p.role === 'doctor');
 }
 
 // Cameras, full version only. The video goes directly between phones
@@ -827,12 +861,13 @@ function act(action, body) {
   if (me && action === 'rtc') return rtc(body, room, me);
   if (me && room.started && (action === 'say' || action === 'pick')) return play(action, body, room, me, host);
   // The link sender can also pick the manager, but only between rounds
-  if (!me || !(host || (['host', 'mode', 'bots'].includes(action) && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
+  if (!me || !(host || (['host', 'mode', 'bots', 'again'].includes(action) && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
   if (action === 'again') {
-    if (!room.started) return { error: 'غير مسموح' };
+    if (!room.started || me.id !== room.owner) return { error: 'غير مسموح' };
+    if (room.players.some(p => p.id === body.id && !p.bot)) room.host = body.id;
     room.started = false; room.players.forEach(p => p.role = null); action = 'start';
   }
-  if (action === 'reset') { room.started = false; room.players.forEach(p => p.role = null); }
+  if (action === 'reset') { room.started = false; room.host = room.owner; room.players.forEach(p => p.role = null); }
   else if (room.started && action === 'vote') {
     const p = room.players.find(x => x.id === body.id && x.role && !x.dead);
     if (!p || !room.voting) return { error: 'غير مسموح' };
@@ -841,7 +876,7 @@ function act(action, body) {
     const others = room.players.filter(x => x.role && !x.dead);
     if (p.role === 'boy' && others.length) room.drag = { by: p.id, pick: p.bot ? others[crypto.randomInt(others.length)].id : null };
   } else if (room.started && action === 'skip') {
-    if (!room.voting) return { error: 'غير مسموح' };
+    if (!room.voting || finalVote(room)) return { error: 'غير مسموح' };
     room.voting = false; room.skips = (room.skips || 0) + 1;
     room.log.push('الليلة ' + (room.night - 1) + ': لم يخرج احد بالتصويت');
   } else if (room.started && action === 'dragOk') {
@@ -912,6 +947,8 @@ function act(action, body) {
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
+  if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && finalVote(room)) room.voting = true;
+  if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && winner(room)) room.host = room.owner;
   return { ok: true };
 }
 
