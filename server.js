@@ -111,9 +111,9 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 @keyframes bob{50%{scale:1.15;rotate:-6deg}}
 #card.spinning .back{background:repeating-linear-gradient(45deg,#3d0d22 0 12px,#2a0a1a 12px 24px);box-shadow:none}
 #card.spinning .back>*{visibility:hidden}
-#cams{display:none;position:fixed;top:0;bottom:0;left:0;right:23rem;z-index:1;gap:6px;padding:6px;background:#02040fee;grid-auto-rows:1fr}
+#cams{display:none;position:fixed;top:0;bottom:0;left:0;right:var(--side);z-index:1;gap:6px;padding:6px;background:#02040fee;grid-auto-rows:1fr}
 .cam #cams{display:grid}
-.cam main{position:fixed;z-index:2;top:0;bottom:0;right:0;width:23rem;max-width:none;margin:0;background:#060a26f2;border-left:2px solid #2f5bd0}
+.cam main{position:fixed;z-index:2;top:0;bottom:0;right:0;width:var(--side);max-width:none;font-size:1.1rem;margin:0;background:#060a26f2;border-left:2px solid #2f5bd0}
 @media (max-width:800px){#cams{right:0;bottom:62vh}.cam main{top:38vh;left:0;width:auto;border:0;border-top:2px solid #2f5bd0}}
 .vid{position:relative;overflow:hidden;min-height:0;border-radius:12px;background:#0b1236;border:2px solid #2f5bd0}
 .vid video{width:100%;height:100%;object-fit:cover}
@@ -122,6 +122,7 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 .vid.dead{filter:grayscale(1) brightness(.5);border-color:#666}
 .vid.night video{visibility:hidden}
 .vid.night:after{content:"🌙";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
+:root{--side:clamp(23rem,40vw,36rem)}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -178,12 +179,15 @@ function tick(){
   }
 }
 function startSound(){
+  if(muted)return;
   if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.12;setInterval(tick,100)}
   if(ac.state!=='running')ac.resume();
 }
 ['pointerdown','click','keydown'].forEach(e=>document.addEventListener(e,startSound));
-const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}if(out)out.gain.value=muted?0:.12;label()},document.body);
+const mute=button('',()=>{muted=!muted;try{localStorage.setItem('muted',muted?'1':'0')}catch(e){}applySound();label()},document.body);
 mute.id='mute';function label(){mute.textContent=muted?'شغل الصوت':'كتم الصوت'}label();
+function applySound(){if(out)out.gain.value=muted?0:.12;if(ac){if(muted)ac.suspend();else ac.resume()}}
+addEventListener('storage',e=>{if(e.key==='muted'){muted=e.newValue==='1';applySound();label()}});
 function hit(){if(!ac||ac.state!=='running')return;const t=ac.currentTime;[523.3,659.3,784].forEach((f,i)=>note(f,t+i*.15,1.8,.07))}
 function splash(icon,text){hit();const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),2000)}
 // Moonlit mafia town. The still parts are painted once, so each frame stays cheap
@@ -298,7 +302,7 @@ const sid=Math.random().toString(36).slice(2),links={},tiles={};
 let stream=null,outbox=[],asked=false,busy=false;
 const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
 async function camOn(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,frameRate:20},audio:false});startBtn.remove()}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});startBtn.remove()}
   catch(e){startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا'}
 }
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
@@ -327,6 +331,14 @@ function showCams(on){
   if(document.body.classList.contains('cam')!==on){document.body.classList.toggle('cam',on);fit()}
   if(!on&&asked){Object.keys(links).forEach(drop);if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;asked=false;cams.prepend(startBtn)}
 }
+const fakes={};
+function fake(name){
+  const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d'),hue=[...name].reduce((a,ch)=>a+ch.charCodeAt(0)*47,0)%360;
+  let n=0;const draw=()=>{n+=.15;x.fillStyle='hsl('+hue+',45%,22%)';x.fillRect(0,0,640,480);x.fillStyle='hsl('+hue+',60%,65%)';const y=Math.sin(n)*8;
+    x.beginPath();x.arc(320,200+y,80,0,7);x.fill();x.beginPath();x.ellipse(320,430+y,160,120,0,0,7);x.fill();
+    x.fillStyle='#111';x.fillRect(290,185+y,14,n%6<.3?3:14);x.fillRect(338,185+y,14,n%6<.3?3:14)};
+  draw();setInterval(draw,100);return c.captureStream(10);
+}
 async function camTick(){
   if(busy||!room||!token)return;busy=true;
   try{
@@ -342,12 +354,15 @@ async function camTick(){
         let d=tiles[p.id];
         if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d)}
         d.classList.toggle('dead',p.dead);d.classList.toggle('night',!self&&!p.see);
+        if(p.bot){const v=d.querySelector('video');if(!v.srcObject)v.srcObject=fakes[p.id]||(fakes[p.id]=fake(p.name));continue}
         if(self){const v=d.querySelector('video');if(v.srcObject!==stream)v.srcObject=stream;continue}
         let l=links[p.id];
         if(l&&(l.sid!==p.sid||l.pc.connectionState==='failed'||(l.pc.connectionState!=='connected'&&Date.now()-l.at>15000))){drop(p.id);l=null}
         if(!l&&stream&&p.sid&&r.me<p.id)offer(p.id,p.sid);
         // nothing is sent to someone who is not allowed to see
-        if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want)}
+        if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
+          // share the upload speed between everyone who is watching
+          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
       }
       for(const m of r.mail)await mail(m);
     }
@@ -632,7 +647,7 @@ function rtc(body, room, me) {
   const sees = (a, b) => !dark || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step && !a.dead && !b.dead);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.filter(p => !p.bot).map(p => ({ id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
