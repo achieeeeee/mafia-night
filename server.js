@@ -206,6 +206,38 @@ html[lang=en] .list .tile button{font-size:.75rem}
 #asks{position:fixed;top:.5rem;left:.5rem;z-index:8;display:flex;flex-direction:column;gap:.4rem;max-width:calc(100% - 1rem)}
 .ask{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.5rem .8rem;border-radius:14px;background:#07103af5;border:2px solid #ffd54a;box-shadow:0 0 18px #ffd54a77;animation:pop .4s}
 .ask button.yes{background:#178a52;border-color:#8dffcb;box-shadow:none}
+.turner.done{animation:none!important;transform:rotateY(180deg)}
+.reveal{background:#05040b;animation:fadein .4s}
+.reveal .rcard{animation:drop .9s cubic-bezier(.2,1.3,.4,1) both,tremble .12s 1s 20 linear;position:relative}
+.reveal .rin{animation:turn 1s 3.4s cubic-bezier(.3,1.4,.5,1) both}
+.reveal .back{box-shadow:none}
+.reveal .stamp.ask{animation:throb .65s infinite;color:#fff}
+.reveal .stamp.now{animation:boom .6s cubic-bezier(.2,1.8,.4,1) both}
+.reveal.win,.reveal.lose,.reveal.boyout{animation:shake .5s}
+.reveal.boyout{background:radial-gradient(#b85a10fa,#1c0a00fc 75%)}
+.reveal.boyout .stamp{color:#fff;text-shadow:0 0 25px #ff9a2e,0 4px 0 #7a3500}
+.reveal .chain{position:absolute;z-index:3;top:58%;left:-10%;width:120%;height:28px;rotate:-6deg;background:repeating-radial-gradient(ellipse 22px 13px at 22px 14px,transparent 0 55%,#cfd6e4 60% 85%,transparent 90%) 0 0/34px 28px;filter:drop-shadow(0 4px 6px #000);animation:yank 1.4s cubic-bezier(.3,1.4,.5,1) both;pointer-events:none}
+.reveal .chain.across{animation-delay:.2s}
+.reveal .grab{position:relative;color:#ffe36b}
+.spy{background:radial-gradient(#0d2a55,#02040c 75%)}
+.spy .rin{animation-delay:3s}
+.spy .rcard{animation:drop .9s cubic-bezier(.2,1.3,.4,1) both}
+.spy .lens{position:absolute;top:30%;left:30%;width:7rem;height:7rem;border:10px solid #e8c97a;border-radius:50%;background:#bfeaff33;box-shadow:0 0 25px #bfeaff;animation:hunt 3s ease-in-out both}
+.spy .scan{position:absolute;left:-10%;right:-10%;top:0;height:6px;background:#4ad2ff;box-shadow:0 0 20px 6px #4ad2ff;animation:sweep .75s 4 alternate both}
+.spy.found.bad{background:radial-gradient(#9b0016,#1c0004 75%)}.spy.found.good{background:radial-gradient(#0d6b42,#02130c 75%)}
+.seal{padding:.2rem 1.2rem;border:5px double #ffe36b;border-radius:12px;color:#ffe36b;font-size:1.8rem;font-weight:900;rotate:-7deg;animation:slam .45s cubic-bezier(.2,1.6,.4,1) both}
+#cams>.go{position:absolute;top:.5rem;right:.5rem;z-index:5;font-size:1rem;padding:.4rem .8rem}
+#pull{position:fixed;bottom:.6rem;left:50%;transform:translateX(-50%);z-index:8;padding:.3rem 1.2rem;border-radius:14px;background:#b85a10;border:2px solid #ffd27a;font-weight:900;font-size:1.3rem;white-space:nowrap;animation:throb .8s infinite}
+#pull[hidden]{display:none}
+.vid.target{box-shadow:0 0 0 5px #ff9a2e,0 0 30px #ff9a2e}
+@keyframes tremble{25%{translate:-5px 0}75%{translate:5px 0}}
+@keyframes throb{50%{opacity:.6;scale:1.06}}
+@keyframes yank{0%{translate:-100% 0}70%{translate:6% 0}100%{translate:0 0}}
+@keyframes hunt{0%{translate:-90% -60%}33%{translate:70% 10%}66%{translate:-60% 80%}90%{opacity:1;translate:0 0}100%{opacity:0;scale:2}}
+@keyframes sweep{to{top:100%}}
+@keyframes slam{from{opacity:0;scale:4}}
+.spy .scan{animation:sweep .75s 4 alternate both,gone 0s 3s forwards}
+@keyframes gone{to{opacity:0}}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -439,8 +471,10 @@ async function camTick(){
         d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
         const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
         const bar=d.querySelector('b');
-        const vb=bar.querySelector('button')||button('صوت',()=>api('suspect',{id:p.id}).then(camTick),bar);
-        vb.hidden=!p.can;vb.classList.toggle('on',p.mine);vb.textContent=p.mine?'صوتك':'صوت';
+        const vb=bar.querySelector('button')||button('صوت',null,bar);
+        vb.onclick=()=>(p.pull?api('pick',{kind:'drag',id:p.id}):api('suspect',{id:p.id})).then(camTick);
+        d.classList.toggle('target',p.target);
+        vb.hidden=!p.can&&!p.pull;vb.classList.toggle('on',p.pull?p.target:p.mine);vb.textContent=p.pull?(p.target?'المسحوب':'اسحب'):p.mine?'صوتك':'صوت';
         const num=d.querySelector('.count')||el('span','',d,'count');num.hidden=p.votes===null;num.textContent=p.votes;d.classList.toggle('night',!self&&!p.see);
         if(p.bot){const v=d.querySelector('video');if(!v.srcObject)v.srcObject=fakes[p.id]||(fakes[p.id]=fake(p.name));continue}
         if(self){const v=d.querySelector('video');if(v.srcObject!==stream)v.srcObject=stream;continue}
@@ -462,6 +496,7 @@ setInterval(camTick,1000);
 ['copy','cut','contextmenu','dragstart','selectstart'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault()}));
 // the keyboard cannot press buttons behind an announcement either
 document.addEventListener('keydown',e=>{if(document.querySelector('.splash,.reveal'))e.preventDefault()},true);
+const pullbar=el('div','',document.body);pullbar.id='pull';pullbar.hidden=true;
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 let dealt=0,shownRound=0;
 // Ring and sparks that shoot out of the card when it turns, in the colour of the role
@@ -522,16 +557,22 @@ function targets(s,kind,label){
   s.targets.forEach(p=>{button(p.name+(p.mate?' ('+NAMES[s.role]+')':''),()=>call('pick',{kind,id:p.id}),list,s.picks[kind]===p.id?'sel':'').disabled=!!other&&s.picks[other]===p.id});
 }
 let voteSel=null;
+function beat(times){times.forEach(t=>ac&&!muted&&ac.state==='running'&&note(70,ac.currentTime+t,.35,.5))}
 function reveal(o){
-  hit();document.querySelectorAll('.reveal').forEach(x=>x.remove());
+  document.querySelectorAll('.reveal').forEach(x=>x.remove());
   const d=el('div','',document.body,'reveal');
-  const caught=o.role==='mafia';d.classList.add(caught?'win':'lose');
-  el('h2',o.name+' خرج من اللعبة',d);el('div',caught?'مسكنا المافيا!':'غلط! مو مافيا',d,'stamp');
+  const caught=o.role==='mafia',isBoy=o.role==='boy';
+  el('h2',o.name+(o.dragged?' انسحب مع الولد':' خرج من اللعبة'),d);
+  const ask=el('div','من هو؟',d,'stamp ask');
   const c=el('div','',d,'rcard'),f=el('div','',c,'rin');
   el('div','؟',f,'face');const back=el('div','',f,'face back');
   face(back,o.role);
-  for(let i=0;i<(caught?60:0);i++){const p=el('i','',d);p.style.cssText='left:'+Math.random()*100+'%;animation-delay:'+(1.4+Math.random()*.8)+'s;background:'+['#35ff9a','#ffd54a','#fff'][i%3]}
+  if(o.dragged)el('div','',d,'chain across');
+  beat([.3,.55,1.2,1.45,2,2.2,2.7,2.85,3.2,3.35]);
   setTimeout(()=>{if(!d.isConnected)return;
+    d.classList.add(caught?'win':isBoy?'boyout':'lose');ask.className='stamp now';
+    ask.textContent=caught?'مسكنا المافيا!':isBoy?'طلع الولد!':'غلط! مو مافيا';
+    for(let i=0;i<(caught?60:0);i++){const p=el('i','',d);p.style.cssText='left:'+Math.random()*100+'%;animation-delay:'+Math.random()*.8+'s;background:'+['#35ff9a','#ffd54a','#fff'][i%3]}
     const fx=(cls,css,frames,opt)=>{const e=el('i','',d,cls);e.style.cssText=css;e.animate(frames,Object.assign({fill:'both',easing:'cubic-bezier(.1,.7,.3,1)'},opt))};
     if(caught){
       for(let i=0;i<4;i++)fx('wave','border-color:'+(i%2?'#ffd54a':'#35ff9a'),[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:1100,delay:i*220});
@@ -539,14 +580,31 @@ function reveal(o){
       for(let b=0;b<6;b++){const x=10+Math.random()*80,y=10+Math.random()*60,col=['#ffd54a','#35ff9a','#4ad2ff','#ff5ad0','#fff'][b%5];
         for(let i=0;i<22;i++){const a=i/22*6.28,r=80+Math.random()*90;fx('dot','left:'+x+'%;top:'+y+'%;background:'+col,[{transform:'none',opacity:1},{transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r+40)+'px) scale(.3)',opacity:0}],{duration:900,delay:b*330})}}
       [523,659,784,1047,1319].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.12,1.4,.16));
+    }else if(isBoy){
+      for(let i=0;i<3;i++)fx('wave','border-color:#ff9a2e',[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:900,delay:i*200});
+      [392,523,392,659].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.15,.8,.15));
+      // the boy throws his chain
+      setTimeout(()=>{if(!d.isConnected)return;el('div','',d,'chain');el('div','اسحب واحد معك!',d,'stamp now grab');beat([0,.2,.4])},1700);
     }else{
       for(let i=0;i<3;i++)fx('flash','',[{opacity:0},{opacity:.75},{opacity:0}],{duration:450,delay:i*420});
       for(const r of [45,-45])fx('cross','rotate:'+r+'deg',[{transform:'scale(3)',opacity:0},{transform:'scale(1)',opacity:.85}],{duration:350});
       [147,139,98].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.25,1.6,.3));
       if(navigator.vibrate)navigator.vibrate([200,80,200]);
     }
-  },1900);
-  setTimeout(()=>d.remove(),8000);
+  },4300);
+  setTimeout(()=>d.remove(),9000);
+}
+function spy(x){
+  document.querySelectorAll('.reveal').forEach(e=>e.remove());
+  const d=el('div','',document.body,'reveal spy');
+  el('h2','ملف سري',d);el('div',x.name,d,'stamp ask');
+  const c=el('div','',d,'rcard'),f=el('div','',c,'rin');
+  el('div','؟',f,'face');face(el('div','',f,'face back'),x.role);
+  el('div','',c,'lens');el('div','',c,'scan');
+  [0,.5,1,1.5,2,2.5].forEach((t,i)=>ac&&!muted&&ac.state==='running'&&note(500+i*90,ac.currentTime+t,.25,.12));
+  setTimeout(()=>{if(!d.isConnected)return;d.classList.add('found',x.role==='mafia'?'bad':'good');
+    el('div','تم كشف الهوية',d,'seal');[660,880,1100].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.1,1,.14));if(navigator.vibrate)navigator.vibrate(120)},4100);
+  setTimeout(()=>d.remove(),8500);
 }
 function tabs(items){
   const bar=el('div','',app,'tabs');
@@ -564,10 +622,12 @@ function endScreen(s){
   const grid=el('div','',app,'endgrid'),wait=Math.max(0,endAt-Date.now())/1000;
   s.end.cards.forEach((x,i)=>{
     const m=el('div','',grid,'mini'+(x.dead?' out':'')),f=el('div','',m,'turner');
-    f.style.animationDelay=(wait+.4+i*.25)+'s';
+    f.style.animationDelay=(wait+.4+i*.25)+'s';f.onanimationend=()=>f.classList.add('done');
+    if(shownEnd===s.game)f.classList.add('done');
     el('div','؟',f,'side');const b=el('div','',f,'side rear r-'+x.role);
     el('span','',b,'art').innerHTML=ART[x.role];el('b',x.name,b);el('span',NAMES[x.role]+(x.dead?' (خرج)':''),b);
   });
+  setTimeout(()=>shownEnd=s.game,(wait+1.4+s.end.cards.length*.25)*1000);
   const nights={};
   s.end.log.forEach(t=>{const k=t.slice(0,t.indexOf(':'));(nights[k]=nights[k]||[]).push(t.slice(t.indexOf(':')+2))});
   const keys=Object.keys(nights);
@@ -581,19 +641,20 @@ function endScreen(s){
   if(s.owner){picker(s);button('رجوع للوبي',()=>call('reset'))}
   else el('p','انتظر المدير');
 }
-let endAt=0,nightTab='';
+let shownEnd=0,endAt=0,nightTab='';
 function draw(s){
-  if(s.winner&&S&&!S.winner)endAt=Date.now()+(s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200);
+  if(s.winner&&S&&!S.winner)endAt=Date.now()+(s.out&&s.out.n!==(S.out&&S.out.n)?9000:4200);
   if(S&&S.game!==s.game)document.querySelectorAll('.reveal').forEach(x=>x.remove());
-  const key=[s.result,testOpen,s.started,s.night,s.step,s.news,s.voting,tab].join();
+  const key=[s.fake&&s.fake.n,s.result,testOpen,s.started,s.night,s.step,s.news,s.voting,tab].join();
   app.className=key===scene?'':'scene';
   if(S&&key!==scene){
-    if(s.role==='detective'&&s.result&&s.result!==S.result)splash('🕵️',s.result);
+    if(s.role==='detective'&&s.result&&s.result!==S.result)spy(s.checked);
     else if(s.step&&s.step!==S.step)splash(ICONS[s.step],NAMES[s.step]+' اصحى');
+    else if(s.fake&&s.fake.n!==(S.fake&&S.fake.n))splash(ICONS[s.fake.role],NAMES[s.fake.role]+' اصحى');
     else if(s.news&&s.news!==S.news)splash('☀️',s.news);
   }
   if(S&&s.started&&s.out&&s.out.n!==(S.out&&S.out.n))reveal(s.out);
-  if(S&&s.winner&&!S.winner)setTimeout(()=>splash('🏆',s.winner),s.out?8000:4200);
+  if(S&&s.winner&&!S.winner)setTimeout(()=>splash('🏆',s.winner),s.out?9000:4200);
   if(s.started){
     if(!S||S.game!==s.game){
       let seenCard=0;try{seenCard=Number(localStorage.getItem('f-'+room))}catch(e){}
@@ -601,13 +662,14 @@ function draw(s){
     }
     // a new round begins once voting and the boy's drag are over
     if(!s.voting&&!s.drag&&!s.winner&&s.night>shownRound){
-      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200;
+      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?9000:4200;
       setTimeout(()=>splash('🎴','الجولة '+n+' بدات'),wait);
     }
   }
-  const full=!!(s.started&&s.voting&&!s.host);
+  const full=!!(s.started&&(s.voting||s.drag)&&!s.host&&!s.winner);
+  pullbar.hidden=!(s.started&&s.drag&&!s.host);if(s.drag)pullbar.textContent=s.drag.mine?'اسحب واحد معك!':'الولد يختار من يسحب معه';
   if(document.body.classList.contains('voting')!==full){document.body.classList.toggle('voting',full);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
-  if(S&&s.final&&!S.final)setTimeout(()=>splash('⚖️','التصويت الاخير، لازم تختارون واحد'),s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200);
+  if(S&&s.final&&!S.final)setTimeout(()=>splash('⚖️','التصويت الاخير، لازم تختارون واحد'),s.out&&s.out.n!==(S.out&&S.out.n)?9000:4200);
   if(S&&s.started&&s.skips>(S.skips||0))splash('🤝','لم يتم اختيار احد');
   if(document.body.classList.contains('ended')!==!!s.end){document.body.classList.toggle('ended',!!s.end);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
@@ -759,7 +821,7 @@ async function refresh(){
   }catch(e){msg.textContent='انقطع الاتصال، نحاول مرة اخرى'}
 }
 // Language: the site is written in Arabic, English is swapped in on screen
-const EN={'كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+const EN={'من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
 'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مدني':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
@@ -771,7 +833,7 @@ const EN={'كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the
 'غير مسموح':'Not allowed','لا يمكن قتل واسكات نفس الشخص':'You cannot kill and silence the same person','اخر مافيا لا يستطيع قتل نفسه':'The last mafia cannot kill himself','لا يمكنك انقاذ نفسك مرتين متتاليتين':'You cannot save yourself twice in a row','اكتب اسمك اولا':'Type your name first','الخادم ممتلئ':'The server is full','هذه الغرفة لم تعد موجودة':'This room no longer exists','الجولة بدات، انتظر حتى تنتهي':'A game is running, wait until it ends','الغرفة ممتلئة':'The room is full','الاسم مستخدم':'That name is taken','المدير فقط يستطيع ذلك':'Only the host can do that','صاحب اللعبة فقط':'Only the game owner','الادوار اكثر من عدد اللاعبين':'More roles than players','لم يتم الاختيار بعد':'No choice made yet','اكمل دور المافيا اولا':'Finish the mafia turn first','الجولة بدات':'A game is running','لم تعد في هذه الغرفة':'You are no longer in this room'};
 const ROLE='(مافيا|طبيب|محقق|ولد|مدني)';
 // sentences that contain a name or a number; $1 is kept
-const RULES=[['^دور '+ROLE+'$','$1 turn'],['^صحي '+ROLE+'$','Wake $1'],['^'+ROLE+' اصحى$','$1, wake up'],['^'+ROLE+' خرج من اللعبة$','$1 is out'],['^(.*) خرج من اللعبة$','$1 is out'],
+const RULES=[['^(.*) انسحب مع الولد$','$1 was dragged out by the boy'],['^دور '+ROLE+'$','$1 turn'],['^صحي '+ROLE+'$','Wake $1'],['^'+ROLE+' اصحى$','$1, wake up'],['^'+ROLE+' خرج من اللعبة$','$1 is out'],['^(.*) خرج من اللعبة$','$1 is out'],
 ['^الجولة ([0-9]+) بدات$','Round $1 begins'],['^الليلة ([0-9]+)$','Night $1'],['^([0-9]+) بوت$','$1 bots'],['^اللاعبون [(]([0-9]+)[)] ?$','Players ($1)'],['^الادوار اكثر من اللاعبين','More roles than players'],['^الباقي يصير مدني:','Civilians:'],['، الليلة ([0-9]+)$',', night $1'],
 ['^المافيا معك: ','Your mafia team: '],['^قتل: (.*) [|] اسكات: (.*)$','Kill: $1 | Silence: $2'],['^انقاذ: ','Save: '],['^سؤال: ','Check: '],['^اخرج ','Vote out '],['^انقتل ورجع للحياة: ','Killed but revived: '],['^مات: ','Died: '],['^الساكت مات: ','Silenced player died: '],['ساكت: ','Silenced: '],['^الدكتور ما انقذ الصح، اختار: ','Wrong save, the doctor chose: '],
 ['^المافيا [(](.*?)[)] قتلت ','Mafia ($1) killed '],['^المافيا [(](.*?)[)] استهدفت (.*?) والطبيب انقذه','Mafia ($1) targeted $2 and the doctor saved them'],['، واسكتت ',', and silenced '],['^التصويت اخرج ','Voted out: '],['^الولد سحب معه ','The boy dragged '],
@@ -830,7 +892,7 @@ function view(code, room, me) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
   } else {
-    s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.skips = room.skips || 0; s.game = room.game;
+    s.night = room.night; s.fake = room.fake; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.skips = room.skips || 0; s.game = room.game;
     s.winner = winner(room); if (s.owner) s.people = room.players.filter(p => !p.bot).map(p => ({ id: p.id, name: p.name, me: p.id === me.id }));
     s.final = room.voting && finalVote(room);
     const cards = () => room.players.filter(p => p.role).map(p => ({ name: p.name, role: p.role, dead: !!p.dead }));
@@ -857,6 +919,7 @@ function view(code, room, me) {
       const find = id => room.players.find(p => p.id === id);
       if (me.role === 'detective' && room.done.includes('detective')) {
         const t = find(room.picks.check);
+        if (t) s.checked = { name: t.name, role: t.role };
         if (t) s.result = t.name + ': ' + { mafia: 'مافيا', doctor: 'طبيب', detective: 'محقق', boy: 'ولد', civilian: 'مدني' }[t.role];
       }
       if (me.role === 'doctor' && room.done.includes('doctor') && room.picks.save)
@@ -870,7 +933,8 @@ function view(code, room, me) {
 function throwOut(room, p, how) {
   room.log.push('الليلة ' + (room.night - 1) + ': ' + (how || 'التصويت اخرج ') + p.name);
   p.dead = true;
-  room.out = { n: (room.out ? room.out.n : 0) + 1, name: p.name, role: p.role };
+  const shown = p.role === 'mafia' || p.role === 'boy' ? p.role : 'civilian';
+  room.out = { n: (room.out ? room.out.n : 0) + 1, name: p.name, role: shown, dragged: !!how };
 }
 function winner(room) {
   if (room.drag || room.mode === 'cards') return null;
@@ -900,7 +964,7 @@ function rtc(body, room, me) {
   const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -1035,7 +1099,7 @@ function act(action, body) {
   } else if (room.started && action === 'pass') {
     const r = body.role;
     if (room.step || room.voting || room.done.includes(r) || !['mafia', 'doctor', 'detective'].includes(r) || room.players.some(p => p.role === r && !p.dead)) return { error: 'غير مسموح' };
-    room.done.push(r);
+    room.done.push(r); room.fake = { role: r, n: (room.fake ? room.fake.n : 0) + 1 };
   } else if (room.started && action === 'open') {
     if (room.mode === 'cards') return { error: 'غير مسموح' };
     if (room.step || room.done.includes(body.role) || !['mafia', 'doctor', 'detective'].includes(body.role)) return { error: 'غير مسموح' };
@@ -1089,7 +1153,7 @@ function act(action, body) {
     }
     playing.forEach((p, i) => p.role = deck[i]);
     room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
-    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {};
+    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null;
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
