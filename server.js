@@ -52,7 +52,7 @@ button{box-shadow:0 4px 0 #4c0716}
 .scene>.go:enabled{animation:rise .5s both,pulse 1.2s .6s infinite}
 .tile{animation:sway 2.5s ease-in-out infinite alternate}
 .spark{position:fixed;bottom:-3rem;pointer-events:none;opacity:.35;animation:fly linear infinite}
-.splash{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1rem;background:#080510ee;font-size:2rem;font-weight:900;pointer-events:none;animation:splash 4s both}
+.splash{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1rem;background:#080510ee;font-size:2rem;font-weight:900;pointer-events:none;animation:splash 4s both}.splash{pointer-events:auto}
 .splash i{font-size:8rem;font-style:normal;animation:boom .7s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(40px) scale(.8)}}
 @keyframes sway{to{transform:translateY(-4px)}}
@@ -143,6 +143,9 @@ button{box-shadow:0 0 6px #ff1f4c88,0 3px 0 #5a0218}
 .cam #cams{display:flex;flex-wrap:wrap;align-content:center;justify-content:center}
 .vid{border-width:0;box-shadow:0 0 0 2px #2f5bd0}
 .gone{text-align:center}.gone i{display:block;font-style:normal;font-size:9rem;line-height:1;color:#ff2448;text-shadow:0 0 25px #ff2448}
+body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+img,video,canvas{-webkit-user-drag:none}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -172,35 +175,14 @@ function home(){
   button(room?'انضم':'انشئ لعبة',()=>enter(room?'join':'create',n.value));
 }
 // Original theme made in the browser, no audio files
-let ac,out,beat=0,when=0,muted=false;
+let ac,out,muted=false;
 try{muted=localStorage.getItem('muted')==='1'}catch(e){}
 function note(freq,t,len,vol){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq;
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(1.2,len/3));g.gain.exponentialRampToValueAtTime(.0001,t+len);
   o.connect(g);g.connect(out);o.start(t);o.stop(t+len)}
-// Original winter ambience: wind, a low drone and a sparse slow melody
-let windy=false;
-function wind(){
-  const b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);
-  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),lfo=ac.createOscillator(),depth=ac.createGain();
-  src.buffer=b;src.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=1.5;g.gain.value=.05;
-  lfo.frequency.value=.08;depth.gain.value=220;lfo.connect(depth);depth.connect(f.frequency);
-  src.connect(f);f.connect(g);g.connect(out);src.start();lfo.start();
-}
-const PHRASES=[[293.7,349.2,329.6,220],[261.6,246.9,293.7,196],[349.2,440,392,293.7],[329.6,261.6,246.9,220]];
-function tick(){
-  if(ac.state!=='running')return;
-  if(!windy){windy=true;wind()}
-  when=Math.max(when,ac.currentTime);
-  while(when<ac.currentTime+.5){
-    note(73.4,when,11,.11);note(110,when,11,.05);
-    PHRASES[beat%4].forEach((f,i)=>{const t=when+1+i*2.1;note(f,t,3,.07);note(f*2.003,t,3,.012)});
-    beat++;when+=10;
-  }
-}
 function startSound(){
   if(muted)return;
-  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.12;setInterval(tick,100)}
+  if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();out=ac.createGain();out.connect(ac.destination);out.gain.value=muted?0:.12}
   if(ac.state!=='running')ac.resume();
 }
 ['pointerdown','click','keydown'].forEach(e=>document.addEventListener(e,startSound));
@@ -323,7 +305,7 @@ const sid=Math.random().toString(36).slice(2),links={},tiles={};
 let stream=null,outbox=[],asked=false,busy=false;
 const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
 async function camOn(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio:false});startBtn.remove()}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio:false});startBtn.remove()}
   catch(e){startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا'}
 }
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
@@ -391,7 +373,7 @@ async function camTick(){
         // nothing is sent to someone who is not allowed to see
         if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
           // share the upload speed between everyone who is watching
-          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1;q.degradationPreference='balanced';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=1;q.encodings[0].maxBitrate=Math.min(4000000,12000000/Math.max(1,n));t.sender.setParameters(q).catch(()=>{})}}}
+          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1;q.degradationPreference='maintain-framerate';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=1;q.encodings[0].maxBitrate=Math.min(2500000,10000000/Math.max(1,n));t.sender.setParameters(q).catch(()=>{})}}}
       }
       layout();
       for(const m of r.mail)await mail(m);
@@ -400,6 +382,9 @@ async function camTick(){
   busy=false;
 }
 setInterval(camTick,1000);
+['copy','cut','contextmenu','dragstart','selectstart'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault()}));
+// the keyboard cannot press buttons behind an announcement either
+document.addEventListener('keydown',e=>{if(document.querySelector('.splash,.reveal'))e.preventDefault()},true);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 let dealt=0,shownRound=0;
 // Ring and sparks that shoot out of the card when it turns, in the colour of the role
@@ -464,7 +449,7 @@ function reveal(o){
       if(navigator.vibrate)navigator.vibrate([200,80,200]);
     }
   },1900);
-  d.onclick=()=>d.remove();setTimeout(()=>d.remove(),8000);
+  setTimeout(()=>d.remove(),8000);
 }
 function tabs(items){
   const bar=el('div','',app,'tabs');
