@@ -238,6 +238,22 @@ html[lang=en] .list .tile button{font-size:.75rem}
 @keyframes slam{from{opacity:0;scale:4}}
 .spy .scan{animation:sweep .75s 4 alternate both,gone 0s 3s forwards}
 @keyframes gone{to{opacity:0}}
+#card.still .flip{transition:none}
+#dock{position:fixed;left:.5rem;bottom:.5rem;z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;direction:ltr}
+#panel{display:flex;flex-direction:column;align-items:flex-start;gap:.4rem;padding:.4rem;border-radius:14px;background:#07103af2;border:2px solid #2f5bd0;animation:rise .25s both}
+#panel[hidden]{display:none}
+#dock #langs,#dock #tools{position:static;padding:0;border:0;background:none}
+#arrow{width:3rem;height:2.2rem;padding:0;line-height:1}
+.cam #cams{padding-bottom:54px}
+.reveal>h2,.reveal>.stamp,.reveal>.rcard{position:relative;z-index:2}
+.dragbg{position:absolute;inset:0;z-index:0;animation:fadein .7s both;pointer-events:none}
+.dragbg svg{width:100%;height:100%}
+.dragbg .link{fill:none;stroke:#b9c2d3;stroke-width:16;stroke-linecap:round;stroke-dasharray:14 26;animation:tug 1s linear infinite}
+.dragbg .reach{fill:#000;animation:grabup 1.3s ease-in-out infinite alternate}
+.dragbg .puller{animation:haul 5s linear both}
+@keyframes tug{to{stroke-dashoffset:-80}}
+@keyframes grabup{from{transform:translateY(60px) rotate(-6deg)}to{transform:translateY(-25px) rotate(7deg)}}
+@keyframes haul{from{transform:translateX(1180px)}to{transform:translateX(-300px)}}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -446,7 +462,7 @@ function fake(name){
 function layout(){
   const all=Object.values(tiles),n=all.length;if(!n)return;
   const boss=all.some(d=>d.classList.contains('boss'))?1:0,m=n-boss;
-  const W=cams.clientWidth-12,H=cams.clientHeight-100-boss*36;let cols=1,w=0;
+  const W=cams.clientWidth-12,H=cams.clientHeight-62-boss*36;let cols=1,w=0;
   for(let c=1;c<=Math.max(1,m);c++){const rows=Math.ceil(m/c)+boss,t=Math.min((W-(c-1)*6)/c,(H-rows*6)/rows*16/9);if(t>w){w=t;cols=c}}
   for(const d of all){const v=d.querySelector('video'),ratio=v.videoWidth?v.videoWidth/v.videoHeight:16/9,h=w*9/16,tw=Math.min(w,h*ratio);d.style.width=Math.floor(tw)+'px';d.style.height=Math.floor(tw/ratio)+'px'}
 }
@@ -529,9 +545,10 @@ function face(back,role){
   el('b',NAMES[role],back,'role');el('span',TAG[role],back,'tag');
 }
 function card(s){
+  try{if(Number(localStorage.getItem('f-'+room))===s.game)flipped=true}catch(e){}
   const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();c.classList.add('spinning');const spin=c.querySelector('.flip').animate([{transform:'rotateY(0deg)'},{transform:'rotateY(1260deg)'}],{duration:900,easing:'cubic-bezier(.3,.6,.25,1)'});
     spin.onfinish=()=>{c.classList.remove('spinning');burst(c,ROLE_COLORS[s.role]||'#e8c97a')};if(navigator.vibrate)navigator.vibrate(30)},app);
-  c.id='card';if(flipped)c.className='open';
+  c.id='card';if(flipped)c.className='open still';
   // the card stays in its place
   c.style.animation='none';
   const flip=el('span','',c,'flip'),front=el('span','',flip,'face');
@@ -557,6 +574,18 @@ function targets(s,kind,label){
   s.targets.forEach(p=>{button(p.name+(p.mate?' ('+NAMES[s.role]+')':''),()=>call('pick',{kind,id:p.id}),list,s.picks[kind]===p.id?'sel':'').disabled=!!other&&s.picks[other]===p.id});
 }
 let voteSel=null;
+// Night graveyard: chains pull in from the corners and a figure drags another one away
+function dragScene(d){
+  const chain=(a)=>'<path class="link" d="'+a+'"/>';
+  const hand=(x,k)=>'<g transform="translate('+x+' 700) scale('+k+')"><g class="reach"><path d="M-18 40L-14-50-38-95Q-44-108-32-102L-12-80-20-135Q-20-148-10-136L0-92 6-148Q12-160 18-146L12-90 34-134Q44-142 42-128L22-72 44-92Q56-96 48-82L18-40 20 40Z"/></g></g>';
+  const tomb=(x,y,k)=>'<g transform="translate('+x+' '+y+') scale('+k+')" fill="#150605"><path d="M-40 60V-20Q-40-65 0-65Q40-65 40-20V60Z"/><path d="M-7-40H7V-24H22V-10H7V30H-7V-10H-22V-24H-7Z" fill="#3a140c"/></g>';
+  el('div','',d,'dragbg').innerHTML='<svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice">'+
+    '<circle cx="600" cy="300" r="250" fill="#ff7a1a" opacity=".22"/><circle cx="600" cy="300" r="170" fill="#ffb44a" opacity=".2"/>'+
+    chain('M-40-40L440 270')+chain('M1240-40L760 270')+chain('M-40 560L430 380')+chain('M1240 560L770 380')+
+    '<path d="M0 610Q300 560 600 610T1200 600V700H0Z" fill="#0a0202"/>'+tomb(110,575,1.2)+tomb(280,590,.8)+tomb(930,585,.9)+tomb(1100,570,1.3)+
+    hand(200,.9)+hand(360,.6)+hand(850,.7)+hand(1020,1)+
+    '<g class="puller"><g fill="#000" stroke="#000" stroke-linecap="round" stroke-width="16"><circle cx="0" cy="545" r="22"/><path d="M-5 565L-22 620M-22 620L-45 660M-22 620L5 660M-5 578L45 610"/><path d="M45 610L120 635" stroke="#cfd6e4" stroke-width="6" stroke-dasharray="4 10"/><path d="M125 637L200 655M200 655L250 648M135 640L150 605M160 646L190 625"/><circle cx="270" cy="646" r="19"/></g></g></svg>';
+}
 function beat(times){times.forEach(t=>ac&&!muted&&ac.state==='running'&&note(70,ac.currentTime+t,.35,.5))}
 function reveal(o){
   document.querySelectorAll('.reveal').forEach(x=>x.remove());
@@ -567,11 +596,12 @@ function reveal(o){
   const c=el('div','',d,'rcard'),f=el('div','',c,'rin');
   el('div','؟',f,'face');const back=el('div','',f,'face back');
   face(back,o.role);
-  if(o.dragged)el('div','',d,'chain across');
+  if(o.dragged)dragScene(d);
   beat([.3,.55,1.2,1.45,2,2.2,2.7,2.85,3.2,3.35]);
   setTimeout(()=>{if(!d.isConnected)return;
     d.classList.add(caught?'win':isBoy?'boyout':'lose');ask.className='stamp now';
     ask.textContent=caught?'مسكنا المافيا!':isBoy?'طلع الولد!':'غلط! مو مافيا';
+    if(isBoy)dragScene(d);
     for(let i=0;i<(caught?60:0);i++){const p=el('i','',d);p.style.cssText='left:'+Math.random()*100+'%;animation-delay:'+Math.random()*.8+'s;background:'+['#35ff9a','#ffd54a','#fff'][i%3]}
     const fx=(cls,css,frames,opt)=>{const e=el('i','',d,cls);e.style.cssText=css;e.animate(frames,Object.assign({fill:'both',easing:'cubic-bezier(.1,.7,.3,1)'},opt))};
     if(caught){
@@ -584,7 +614,7 @@ function reveal(o){
       for(let i=0;i<3;i++)fx('wave','border-color:#ff9a2e',[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:900,delay:i*200});
       [392,523,392,659].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.15,.8,.15));
       // the boy throws his chain
-      setTimeout(()=>{if(!d.isConnected)return;el('div','',d,'chain');el('div','اسحب واحد معك!',d,'stamp now grab');beat([0,.2,.4])},1700);
+      setTimeout(()=>{if(!d.isConnected)return;el('div','اسحب واحد معك!',d,'stamp now grab');beat([0,.2,.4])},1700);
     }else{
       for(let i=0;i<3;i++)fx('flash','',[{opacity:0},{opacity:.75},{opacity:0}],{duration:450,delay:i*420});
       for(const r of [45,-45])fx('cross','rotate:'+r+'deg',[{transform:'scale(3)',opacity:0},{transform:'scale(1)',opacity:.85}],{duration:350});
@@ -873,6 +903,12 @@ function setLang(k){
 }
 new MutationObserver(list=>list.forEach(m=>m.type==='characterData'?walk(m.target):m.addedNodes.forEach(walk))).observe(document.body,{childList:true,subtree:true,characterData:true});
 paint();
+const dock=el('div','',document.body);dock.id='dock';
+const panel=el('div','',dock);panel.id='panel';panel.append(langs,tools);
+const arrow=button('▲',()=>setDock(panel.hidden),dock);arrow.id='arrow';
+function setDock(open){panel.hidden=!open;arrow.textContent=open?'▼':'▲';try{localStorage.setItem('dock',open?'1':'')}catch(e){}}
+let dockOpen='';try{dockOpen=localStorage.getItem('dock')}catch(e){}
+setDock(!!dockOpen);
 if(token)refresh();else home();
 setInterval(refresh,1500);
 </script></body></html>`;
