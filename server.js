@@ -52,12 +52,12 @@ button{box-shadow:0 4px 0 #4c0716}
 .scene>.go:enabled{animation:rise .5s both,pulse 1.2s .6s infinite}
 .tile{animation:sway 2.5s ease-in-out infinite alternate}
 .spark{position:fixed;bottom:-3rem;pointer-events:none;opacity:.35;animation:fly linear infinite}
-.splash{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1rem;background:#080510ee;font-size:2rem;font-weight:900;pointer-events:none;animation:splash 2s both}
+.splash{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1rem;background:#080510ee;font-size:2rem;font-weight:900;pointer-events:none;animation:splash 4s both}
 .splash i{font-size:8rem;font-style:normal;animation:boom .7s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(40px) scale(.8)}}
 @keyframes sway{to{transform:translateY(-4px)}}
 @keyframes fly{to{transform:translateY(-115vh) rotate(360deg)}}
-@keyframes splash{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes splash{0%{opacity:0}6%,92%{opacity:1}100%{opacity:0;visibility:hidden}}
 @keyframes boom{from{transform:scale(0) rotate(-180deg)}}
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #bg i{position:absolute;font-style:normal}
@@ -118,7 +118,7 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 .vid{position:relative;overflow:hidden;min-height:0;border-radius:12px;background:#0b1236;border:2px solid #2f5bd0}
 .vid video{width:100%;height:100%;object-fit:contain;background:#000}
 .vid.me video{transform:scaleX(-1)}
-.vid b{position:absolute;bottom:4px;right:6px;padding:0 .5rem;border-radius:8px;background:#000a}
+.vid b{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:0 .5rem;border-radius:8px;background:#000a}
 .vid.dead{filter:grayscale(1) brightness(.5);border-color:#666}
 .vid.night video{visibility:hidden}
 .vid.night:after{content:"🌙";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
@@ -140,6 +140,9 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1{text-shadow:0 2px 0 #3d6fd6,0 0 8px #4f8dff,0 2px 3px #000}
 button{box-shadow:0 0 6px #ff1f4c88,0 3px 0 #5a0218}
+.cam #cams{display:flex;flex-wrap:wrap;align-content:center;justify-content:center}
+.vid{border-width:0;box-shadow:0 0 0 2px #2f5bd0}
+.gone{text-align:center}.gone i{display:block;font-style:normal;font-size:9rem;line-height:1;color:#ff2448;text-shadow:0 0 25px #ff2448}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -206,7 +209,7 @@ mute.id='mute';function label(){mute.textContent=muted?'شغل الصوت':'كت
 function applySound(){if(out)out.gain.value=muted?0:.12;if(ac){if(muted)ac.suspend();else ac.resume()}}
 addEventListener('storage',e=>{if(e.key==='muted'){muted=e.newValue==='1';applySound();label()}});
 function hit(){if(!ac||ac.state!=='running')return;const t=ac.currentTime;[523.3,659.3,784].forEach((f,i)=>note(f,t+i*.15,1.8,.07))}
-function splash(icon,text){hit();const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),2000)}
+function splash(icon,text){hit();const d=el('div','',document.body,'splash');el('i',icon,d);el('span',text,d);setTimeout(()=>d.remove(),4000)}
 // Moonlit mafia town. The still parts are painted once, so each frame stays cheap
 const cv=el('canvas','',document.getElementById('bg')),g=cv.getContext('2d'),still=document.createElement('canvas');cv.style.cssText='width:100%;height:100%';
 let W,H,D,rain=[],lit=[];
@@ -357,6 +360,13 @@ function fake(name){
     x.fillStyle='#111';x.fillRect(290,185+y,14,n%6<.3?3:14);x.fillRect(338,185+y,14,n%6<.3?3:14)};
   draw();setInterval(draw,200);return c.captureStream(5);
 }
+function layout(){
+  const all=Object.values(tiles),n=all.length;if(!n)return;
+  const W=cams.clientWidth-12,H=cams.clientHeight-12;let cols=1,w=0;
+  for(let c=1;c<=n;c++){const rows=Math.ceil(n/c),t=Math.min((W-(c-1)*6)/c,(H-(rows-1)*6)/rows*16/9);if(t>w){w=t;cols=c}}
+  for(const d of all){const v=d.querySelector('video'),ratio=v.videoWidth?v.videoWidth/v.videoHeight:16/9,h=w*9/16,tw=Math.min(w,h*ratio);d.style.width=Math.floor(tw)+'px';d.style.height=Math.floor(tw/ratio)+'px'}
+}
+addEventListener('resize',()=>setTimeout(layout,0));
 async function camTick(){
   if(busy||!room||!token)return;busy=true;
   try{
@@ -367,8 +377,7 @@ async function camTick(){
       asked=true;
       for(const id in tiles)if(!r.peers.some(p=>p.id===id)){tiles[id].remove();delete tiles[id];drop(id)}
       // pick the number of columns that gives the biggest wide pictures
-      let cols=1,best=0;for(let c=1;c<=r.peers.length;c++){const w=Math.min(cams.clientWidth/c,cams.clientHeight/Math.ceil(r.peers.length/c)*16/9);if(w>best){best=w;cols=c}}
-      const cc='repeat('+cols+',1fr)';if(cams.style.gridTemplateColumns!==cc)cams.style.gridTemplateColumns=cc;
+      
       for(const p of r.peers){
         const self=p.id===r.me;
         let d=tiles[p.id];
@@ -382,8 +391,9 @@ async function camTick(){
         // nothing is sent to someone who is not allowed to see
         if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
           // share the upload speed between everyone who is watching
-          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1,h=stream.getVideoTracks()[0].getSettings().height||720;q.degradationPreference='maintain-framerate';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=Math.max(1,h/(n>5?360:n>2?540:720));q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
+          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1;q.degradationPreference='balanced';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=1;q.encodings[0].maxBitrate=Math.min(4000000,12000000/Math.max(1,n));t.sender.setParameters(q).catch(()=>{})}}}
       }
+      layout();
       for(const m of r.mail)await mail(m);
     }
   }catch(e){console.error(e)}
@@ -454,7 +464,7 @@ function reveal(o){
       if(navigator.vibrate)navigator.vibrate([200,80,200]);
     }
   },1900);
-  d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5500);
+  d.onclick=()=>d.remove();setTimeout(()=>d.remove(),8000);
 }
 function tabs(items){
   const bar=el('div','',app,'tabs');
@@ -469,7 +479,7 @@ function draw(s){
     else if(s.news&&s.news!==S.news)splash('☀️',s.news);
   }
   if(S&&s.started&&s.out&&s.out.n!==(S.out&&S.out.n))reveal(s.out);
-  if(S&&s.winner&&!S.winner)setTimeout(()=>splash('🏆',s.winner),s.out?5500:2000);
+  if(S&&s.winner&&!S.winner)setTimeout(()=>splash('🏆',s.winner),s.out?8000:4200);
   if(s.started){
     if(!S||S.game!==s.game){
       let seenCard=0;try{seenCard=Number(localStorage.getItem('f-'+room))}catch(e){}
@@ -477,7 +487,7 @@ function draw(s){
     }
     // a new round begins once voting and the boy's drag are over
     if(!s.voting&&!s.drag&&!s.winner&&s.night>shownRound){
-      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?5500:2400;
+      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?8000:4200;
       setTimeout(()=>splash('🎴','الجولة '+n+' بدات'),wait);
     }
   }
@@ -535,7 +545,10 @@ function draw(s){
       }
       const list=el('div','',app,'list');
       s.all.forEach(x=>el('div',x.name+' - '+NAMES[x.role]+(x.alive?'':' (ميت)')+(x.quiet?' (ساكت)':''),list,'tile'));
-      if(s.winner){}else if(next)button('صحي '+NAMES[next],()=>call('open',{role:next}),app,'go big');
+      if(s.winner){}else if(next&&!s.all.some(x=>x.role===next&&x.alive)){
+        const box=el('div','',app,'gone');el('i','✕',box);el('h2',NAMES[next]+' خرج من اللعبة',box);
+        button('التالي',()=>call('pass',{role:next}),app,'go big');
+      }else if(next)button('صحي '+NAMES[next],()=>call('open',{role:next}),app,'go big');
       else button('اعلن النتيجة',()=>call('morning'),app,'go big');
       button('انهاء اللعبة',()=>call('reset'));
     }
@@ -785,6 +798,10 @@ function act(action, body) {
     room.drag = null;
   } else if (room.started && ['open', 'morning'].includes(action) && (room.voting || room.drag || winner(room))) {
     return { error: 'غير مسموح' };
+  } else if (room.started && action === 'pass') {
+    const r = body.role;
+    if (room.step || room.voting || room.done.includes(r) || !['mafia', 'doctor', 'detective'].includes(r) || room.players.some(p => p.role === r && !p.dead)) return { error: 'غير مسموح' };
+    room.done.push(r);
   } else if (room.started && action === 'open') {
     if (room.mode === 'cards') return { error: 'غير مسموح' };
     if (room.step || room.done.includes(body.role) || !['mafia', 'doctor', 'detective'].includes(body.role)) return { error: 'غير مسموح' };
