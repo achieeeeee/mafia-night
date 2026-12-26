@@ -165,8 +165,8 @@ img,video,canvas{-webkit-user-drag:none}
 #app>.endgrid,#app>.report{flex-shrink:0}
 .cam.ended #cams{display:none}.cam.ended main{top:0;left:0;right:0;width:auto;max-width:40rem;margin:auto;border:0}
 @keyframes flipover{to{transform:rotateY(180deg)}}
-main{max-width:none}
-#app{width:100%;max-width:64rem;margin:0 auto}
+.ended main{max-width:none}
+.ended #app{width:100%;max-width:64rem;margin:0 auto}
 .endgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem}
 .mini{width:clamp(92px,13vw,150px);height:clamp(9rem,30vh,14rem)}
 .cam.ended #bg{display:block}
