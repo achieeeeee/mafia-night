@@ -186,6 +186,14 @@ body:not(.cam) #tools button:first-child,.ended #tools button:first-child{displa
 .vid [hidden]{display:none}
 .vid b button{margin-inline-start:.5rem;padding:.1rem .8rem;font-size:.9rem}
 .vid b button.on{background:#178a52;border-color:#8dffcb}
+#cams::before{content:"";order:0;width:100%}
+#cams .vid{order:1}
+#cams .vid.boss{order:-1;overflow:visible;margin-top:34px;box-shadow:0 0 0 3px #ffd21f,0 0 22px #ffd21f99}
+.vid.boss video{border-radius:12px}
+.hostbar{position:absolute;bottom:calc(100% + 4px);left:0;right:0;height:28px;border-radius:9px;background:linear-gradient(90deg,#c98a00,#ffe45c,#c98a00);background-size:200% 100%;animation:gold 2.5s linear infinite;color:#2a1b00;font-weight:900;text-align:center;line-height:28px}
+@keyframes gold{to{background-position:-200% 0}}
+.vid b button,.vid b button:hover{background:#d0142c;border-color:#ff7d95;box-shadow:none}
+.vid b button.on,.vid b button.on:hover{background:#178a52;border-color:#8dffcb;box-shadow:none}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -392,8 +400,9 @@ function fake(name){
 }
 function layout(){
   const all=Object.values(tiles),n=all.length;if(!n)return;
-  const W=cams.clientWidth-12,H=cams.clientHeight-58;let cols=1,w=0;
-  for(let c=1;c<=n;c++){const rows=Math.ceil(n/c),t=Math.min((W-(c-1)*6)/c,(H-(rows-1)*6)/rows*16/9);if(t>w){w=t;cols=c}}
+  const boss=all.some(d=>d.classList.contains('boss'))?1:0,m=n-boss;
+  const W=cams.clientWidth-12,H=cams.clientHeight-58-boss*36;let cols=1,w=0;
+  for(let c=1;c<=Math.max(1,m);c++){const rows=Math.ceil(m/c)+boss,t=Math.min((W-(c-1)*6)/c,(H-rows*6)/rows*16/9);if(t>w){w=t;cols=c}}
   for(const d of all){const v=d.querySelector('video'),ratio=v.videoWidth?v.videoWidth/v.videoHeight:16/9,h=w*9/16,tw=Math.min(w,h*ratio);d.style.width=Math.floor(tw)+'px';d.style.height=Math.floor(tw/ratio)+'px'}
 }
 addEventListener('resize',()=>setTimeout(layout,0));
@@ -414,7 +423,8 @@ async function camTick(){
         const self=p.id===r.me;
         let d=tiles[p.id];
         if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d)}
-        d.classList.toggle('dead',p.dead);
+        d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
+        const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
         const bar=d.querySelector('b');
         const vb=bar.querySelector('button')||button('صوت',()=>api('suspect',{id:p.id}).then(camTick),bar);
         vb.hidden=!p.can;vb.classList.toggle('on',p.mine);vb.textContent=p.mine?'صوتك':'صوت';
@@ -495,7 +505,8 @@ function chat(role,msgs){
 }
 function targets(s,kind,label){
   el('h2',label);const list=el('div','',app,'list');
-  s.targets.forEach(p=>button(p.name+(p.mate?' ('+NAMES[s.role]+')':''),()=>call('pick',{kind,id:p.id}),list,s.picks[kind]===p.id?'sel':''));
+  const other={kill:'silence',silence:'kill'}[kind];
+  s.targets.forEach(p=>{button(p.name+(p.mate?' ('+NAMES[s.role]+')':''),()=>call('pick',{kind,id:p.id}),list,s.picks[kind]===p.id?'sel':'').disabled=!!other&&s.picks[other]===p.id});
 }
 let voteSel=null;
 function reveal(o){
@@ -807,9 +818,12 @@ function rtc(body, room, me) {
     const to = room.players.find(p => p.id === m.to);
     if (to && JSON.stringify(m).length < 20000) (to.inbox = to.inbox || []).push({ from: me.id, sid: me.sid, data: m.data });
   }
+  const isHost = p => !p.role, dark = !!room.step || room.done.length > 0;
+  // at night only the manager and the role whose turn it is can see each other; ghosts see everyone
+  const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: true, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -833,7 +847,7 @@ function botTurn(room) {
   const any = list => list[crypto.randomInt(list.length)].id;
   if (room.step === 'mafia') {
     const others = alive.filter(p => p.role !== 'mafia');
-    room.picks.kill = any(others.length ? others : alive); room.picks.silence = any(alive);
+    room.picks.kill = any(others.length ? others : alive); room.picks.silence = any(alive.filter(p => p.id !== room.picks.kill));
   } else if (room.step === 'doctor') {
     const ok = alive.filter(p => !(p.role === 'doctor' && p.id === room.lastSave));
     if (ok.length) room.picks.save = any(ok);
@@ -859,6 +873,8 @@ function play(action, body, room, me, host) {
   if (kind === 'kill' && t.role === 'mafia' && room.players.filter(p => p.role === 'mafia' && !p.dead).length === 1)
     return { error: 'اخر مافيا لا يستطيع قتل نفسه' };
   if (kind === 'save' && t === me && room.lastSave === me.id) return { error: 'لا يمكنك انقاذ نفسك مرتين متتاليتين' };
+  if ((kind === 'kill' && room.picks.silence === t.id) || (kind === 'silence' && room.picks.kill === t.id))
+    return { error: 'لا يمكن قتل واسكات نفس الشخص' };
   room.picks[kind] = t.id;
   return { ok: true };
 }
