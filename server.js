@@ -203,6 +203,9 @@ body.fading :is(main,.vid b,.hostbar,#tools,.splash,.reveal){opacity:0}
 html[lang=en] .list .tile{flex-wrap:wrap;justify-content:center}
 html[lang=en] .list .tile span{flex:1 0 100%;text-align:center}
 html[lang=en] .list .tile button{font-size:.75rem}
+#asks{position:fixed;top:.5rem;left:.5rem;z-index:8;display:flex;flex-direction:column;gap:.4rem;max-width:calc(100% - 1rem)}
+.ask{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.5rem .8rem;border-radius:14px;background:#07103af5;border:2px solid #ffd54a;box-shadow:0 0 18px #ffd54a77;animation:pop .4s}
+.ask button.yes{background:#178a52;border-color:#8dffcb;box-shadow:none}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -230,6 +233,7 @@ function home(){
   el('p',room?'ادخل اسمك وانضم للعبة':'انشئ لعبة وارسل الرابط لاصحابك');
   const n=el('input','');n.placeholder='اسمك';n.maxLength=20;
   button(room?'انضم':'انشئ لعبة',()=>enter(room?'join':'create',n.value));
+  if(room){el('p','كنت في اللعبة؟ اكتب نفس اسمك');button('ارجع لمقعدي',()=>enter('rejoin',n.value))}
 }
 // Original theme made in the browser, no audio files
 let ac,out,muted=false;
@@ -734,18 +738,28 @@ function lobby(s){
   el('p',total>need?'الادوار اكثر من اللاعبين ('+total+' / '+need+')':'الباقي يصير مدني: '+(need-total));
   button('وزع الادوار',()=>call('start'),app,'go').disabled=total>need||need<1;
 }
+const asks=el('div','',document.body);asks.id='asks';
+let asked0='';
+function showAsks(list){
+  const key=JSON.stringify(list);if(key===asked0)return;asked0=key;asks.textContent='';
+  list.forEach(a=>{const row=el('div','',asks,'ask');el('b',a.name,row);el('span','يريد الرجوع لمقعده',row);
+    button('وافق',()=>call('answer',{id:a.id,ok:true}),row,'yes');button('ارفض',()=>call('answer',{id:a.id,ok:false}),row)});
+  if(list.length)hit();
+}
 async function refresh(){
   if(!token)return;
   try{
     const r=await fetch('/api/state?room='+room,{headers:{'x-token':token}});
     const s=await r.json();
     if(s.error){token=null;last='';room='';history.replaceState(null,'','/');msg.textContent=s.error;home();return}
+    showAsks(s.requests||[]);
+    if(s.pending){if(last!=='wait'){last='wait';app.textContent='';el('h2','انتظر موافقة المدير')}return}
     const text=JSON.stringify(s);
     if(text!==last){const typing=document.activeElement&&document.activeElement.id==='say';last=text;draw(s);const i=document.getElementById('say');if(typing&&i)i.focus()}
   }catch(e){msg.textContent='انقطع الاتصال، نحاول مرة اخرى'}
 }
 // Language: the site is written in Arabic, English is swapped in on screen
-const EN={'؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+const EN={'كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
 'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مدني':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
@@ -811,6 +825,7 @@ function view(code, room, me) {
   const host = me.id === room.host;
   const s = { room: code, name: me.name, host, owner: me.id === room.owner, started: room.started, round: room.round, mode: room.mode || 'full' };
   if (me.id === room.owner) s.bots = room.players.filter(p => p.bot).map(p => ({ name: p.name, token: p.token }));
+  if (host || me.id === room.owner) s.requests = (room.requests || []).map(x => ({ id: x.id, name: x.name }));
   if (!room.started) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
@@ -961,9 +976,28 @@ function act(action, body) {
     if (action === 'create') room.owner = room.host = p.id;
     return { room: code, token: p.token };
   }
+  if (action === 'rejoin') {
+    const r = rooms.get(String(body.room || '')), name = String(body.name || '').trim().toLowerCase();
+    if (!r) return { error: 'هذه الغرفة لم تعد موجودة' };
+    const seat = r.players.find(p => !p.bot && p.name.toLowerCase() === name);
+    if (!seat) return { error: 'لا يوجد لاعب بهذا الاسم' };
+    const ask = { id: crypto.randomUUID(), token: crypto.randomUUID(), seat: seat.id, name: seat.name };
+    r.requests = [...(r.requests || []).filter(x => x.seat !== seat.id), ask].slice(-10);
+    return { room: String(body.room), token: ask.token };
+  }
   const room = rooms.get(body.room);
   const me = room && room.players.find(p => p.token === body.token);
   const host = me && me.id === room.host;
+  // the manager or the owner lets a player back into their seat
+  if (me && action === 'answer') {
+    if (!host && me.id !== room.owner) return { error: 'المدير فقط يستطيع ذلك' };
+    const ask = (room.requests || []).find(x => x.id === body.id);
+    if (!ask) return { error: 'غير مسموح' };
+    const seat = room.players.find(p => p.id === ask.seat);
+    if (body.ok && seat) { seat.token = ask.token; seat.camAt = 0; seat.inbox = []; }
+    room.requests = room.requests.filter(x => x !== ask);
+    return { ok: true };
+  }
   if (me && action === 'rtc') return rtc(body, room, me);
   if (me && action === 'suspect') {
     const t = room.players.find(p => p.id === body.id && p.role && !p.dead);
@@ -1069,6 +1103,7 @@ http.createServer((req, res) => {
   if (url.pathname === '/api/state') {
     const room = rooms.get(url.searchParams.get('room'));
     const me = room && room.players.find(p => p.token === req.headers['x-token']);
+    if (!me && room && (room.requests || []).some(x => x.token === req.headers['x-token'])) return send(res, { pending: true });
     return send(res, me ? view(url.searchParams.get('room'), room, me) : { error: 'لم تعد في هذه الغرفة' });
   }
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
