@@ -136,6 +136,10 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 .reveal>i.dot{width:8px;height:8px;border-radius:50%}
 .reveal>i.flash{inset:0;width:auto;height:auto;background:#ff0018}
 .reveal>i.cross{top:calc(50% - 9px);left:10%;width:80%;height:18px;border-radius:9px;background:#ff1f35;box-shadow:0 0 20px #000}
+.cam.voting main{display:none}.cam.voting #cams{right:0;bottom:0}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1{text-shadow:0 2px 0 #3d6fd6,0 0 8px #4f8dff,0 2px 3px #000}
+button{box-shadow:0 0 6px #ff1f4c88,0 3px 0 #5a0218}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -213,7 +217,7 @@ function shape(c,col,p){c.fillStyle=col;c.beginPath();p.forEach((q,i)=>i?c.lineT
 const clouds=document.createElement('canvas');let glints=[];
 const R=(a,b)=>a+Math.random()*(b-a);
 function size(){
-  D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
+  D=Math.min(Math.max(devicePixelRatio||1,1.4),2);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
   const c=still.getContext('2d');c.setTransform(D,0,0,D,0,0);g.setTransform(D,0,0,D,0,0);
   const hz=H*.78,sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#040a24');sky.addColorStop(.55,'#0e2670');sky.addColorStop(1,'#213f8f');box(c,0,0,W,H,sky);
   for(let i=0;i<90;i++)box(c,R(0,W),R(0,hz*.6),1.5,1.5,'#cfe0ff88');
@@ -378,7 +382,7 @@ async function camTick(){
         // nothing is sent to someone who is not allowed to see
         if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
           // share the upload speed between everyone who is watching
-          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1,h=stream.getVideoTracks()[0].getSettings().height||720;q.degradationPreference='maintain-framerate';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=Math.max(1,h/(n>5?360:n>2?480:720));q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
+          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1,h=stream.getVideoTracks()[0].getSettings().height||720;q.degradationPreference='maintain-framerate';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=Math.max(1,h/(n>5?360:n>2?540:720));q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
       }
       for(const m of r.mail)await mail(m);
     }
@@ -473,10 +477,13 @@ function draw(s){
     }
     // a new round begins once voting and the boy's drag are over
     if(!s.voting&&!s.drag&&!s.winner&&s.night>shownRound){
-      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?5500:2000;
+      shownRound=s.night;const n=s.night,wait=n===1?0:S&&s.out&&s.out.n!==(S.out&&S.out.n)?5500:2400;
       setTimeout(()=>splash('🎴','الجولة '+n+' بدات'),wait);
     }
   }
+  const full=!!(s.started&&s.voting&&!s.host);
+  if(document.body.classList.contains('voting')!==full){document.body.classList.toggle('voting',full);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
+  if(S&&s.started&&s.skips>(S.skips||0))splash('🤝','لم يتم اختيار احد');
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
   app.textContent='';
   if(s.owner){
@@ -622,7 +629,7 @@ function view(code, room, me) {
     s.players = room.players.map(p => ({ id: p.id, name: p.name, host: p.id === room.host, owner: p.id === room.owner }));
     if (host) s.counts = room.counts;
   } else {
-    s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.game = room.game;
+    s.night = room.night; s.step = room.step; s.news = room.news; s.out = room.out; s.voting = room.voting; s.skips = room.skips || 0; s.game = room.game;
     s.winner = winner(room);
     if (room.drag) {
       s.drag = { mine: room.drag.by === me.id };
@@ -770,7 +777,7 @@ function act(action, body) {
     if (p.role === 'boy' && others.length) room.drag = { by: p.id, pick: p.bot ? others[crypto.randomInt(others.length)].id : null };
   } else if (room.started && action === 'skip') {
     if (!room.voting) return { error: 'غير مسموح' };
-    room.voting = false;
+    room.voting = false; room.skips = (room.skips || 0) + 1;
   } else if (room.started && action === 'dragOk') {
     if (!room.drag) return { error: 'غير مسموح' };
     const p = room.players.find(x => x.id === room.drag.pick && !x.dead);
