@@ -292,10 +292,11 @@ function burst(c,col){
 }
 const ROLE_COLORS={mafia:'#ff2448',doctor:'#27d97c',detective:'#3d8bff',boy:'#ff9a2e',civilian:'#e8c97a'};
 function card(s){
-  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();burst(c,ROLE_COLORS[s.role]||'#e8c97a');if(navigator.vibrate)navigator.vibrate(30)},app);
+  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();const spin=c.querySelector('.flip').animate([{transform:'rotateY(0deg)'},{transform:'rotateY(1260deg)'}],{duration:900,easing:'cubic-bezier(.3,.6,.25,1)'});
+    spin.onfinish=()=>burst(c,ROLE_COLORS[s.role]||'#e8c97a');if(navigator.vibrate)navigator.vibrate(30)},app);
   c.id='card';if(flipped)c.className='open';
-  // spin in only once per game, after the round announcement
-  if(dealt===s.game)c.style.animation='none';else{dealt=s.game;c.style.animationDelay='1.8s'}
+  // the card stays in its place
+  c.style.animation='none';
   const flip=el('span','',c,'flip'),front=el('span','',flip,'face');
   el('span','🌙',front,'icon');el('span','اضغط لقلب البطاقة',front);
   const back=el('span','',flip,'face back');
