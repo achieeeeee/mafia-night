@@ -94,6 +94,21 @@ h1{color:#dcecff;text-shadow:0 2px 0 #3d6fd6,0 0 18px #4f8dff,0 4px 8px #000}
 h1:before{content:"👑";display:block;font-size:1.1rem;line-height:1}
 button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-shadow:0 0 12px #ff1f4c99,0 3px 0 #5a0218}
 #app .tile{background:#07103ae6;border:2px solid #2f5bd0;box-shadow:0 0 8px #2f6bff55}
+#card .flip{transition:transform .35s cubic-bezier(.3,1.5,.5,1);animation:float 3.5s ease-in-out infinite}
+#card.burst .flip{animation:pop .5s ease-out,float 3.5s .5s ease-in-out infinite}
+#card .face{overflow:hidden;animation:aura 2s ease-in-out infinite alternate}
+#card .face:before{content:"";position:absolute;inset:10px;border:2px dashed #e8c97a99;border-radius:14px;animation:blink 1.6s ease-in-out infinite alternate}
+#card .face:after{content:"";position:absolute;top:-20%;bottom:-20%;width:35%;left:0;background:linear-gradient(90deg,transparent,#fff6,transparent);translate:-200% 0;rotate:15deg;animation:shine 2.8s ease-in-out infinite;pointer-events:none}
+#card .face .icon{animation:bob 2s ease-in-out infinite;filter:drop-shadow(0 0 14px var(--c,#ffd27a))}
+#card .back{--c:#ff3355;background:radial-gradient(circle at 50% 40%,#fff8e6,#e9d5a8);box-shadow:inset 0 0 40px var(--c)}
+.spk{position:fixed;z-index:11;width:10px;height:10px;border-radius:50%;pointer-events:none}
+.ring{position:fixed;z-index:11;width:60px;height:60px;margin:-30px;border:5px solid;border-radius:50%;pointer-events:none}
+@keyframes float{50%{translate:0 -9px}}
+@keyframes pop{40%{scale:1.12}}
+@keyframes aura{to{filter:brightness(1.18)}}
+@keyframes blink{from{opacity:.25}}
+@keyframes shine{0%{translate:-200% 0}60%,100%{translate:450% 0}}
+@keyframes bob{50%{scale:1.15;rotate:-6deg}}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -266,8 +281,18 @@ new MutationObserver(fit).observe(app,{childList:true,subtree:true,characterData
 addEventListener('resize',fit);document.fonts.ready.then(fit);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 let dealt=0,shownRound=0;
+// Ring and sparks that shoot out of the card when it turns, in the colour of the role
+function burst(c,col){
+  c.classList.add('burst');
+  const r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  const add=(cls,css,frames,ms)=>{const e=el('i','',document.body,cls);e.style.cssText='left:'+x+'px;top:'+y+'px;'+css;e.animate(frames,{duration:ms,easing:'cubic-bezier(.1,.7,.3,1)',fill:'forwards'}).onfinish=()=>e.remove()};
+  add('ring','border-color:'+col,[{scale:.3,opacity:1},{scale:9,opacity:0}],600);
+  for(let i=0;i<36;i++){const a=i/36*6.28,d=120+Math.random()*180,k=i%3?col:'#fff';
+    add('spk','background:'+k+';box-shadow:0 0 10px '+k,[{translate:'0 0',opacity:1},{translate:Math.cos(a)*d+'px '+Math.sin(a)*d+'px',opacity:0,scale:.3}],500+Math.random()*400)}
+}
+const ROLE_COLORS={mafia:'#ff2448',doctor:'#27d97c',detective:'#3d8bff',boy:'#ff9a2e',civilian:'#e8c97a'};
 function card(s){
-  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();if(navigator.vibrate)navigator.vibrate(30)},app);
+  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();burst(c,ROLE_COLORS[s.role]||'#e8c97a');if(navigator.vibrate)navigator.vibrate(30)},app);
   c.id='card';if(flipped)c.className='open';
   // spin in only once per game, after the round announcement
   if(dealt===s.game)c.style.animation='none';else{dealt=s.game;c.style.animationDelay='1.8s'}
@@ -275,7 +300,7 @@ function card(s){
   el('span','🌙',front,'icon');el('span','اضغط لقلب البطاقة',front);
   const back=el('span','',flip,'face back');
   function fill(){if(!flipped){setTimeout(()=>{if(!flipped)back.textContent=''},600);return}
-    back.textContent='';el('span',ICONS[s.role],back,'icon');el('b',NAMES[s.role],back);
+    back.textContent='';back.style.setProperty('--c',ROLE_COLORS[s.role]||'#e8c97a');el('span',ICONS[s.role],back,'icon');el('b',NAMES[s.role],back);
     if(s.team.length)el('span','المافيا معك: '+s.team.join('، '),back)}
   fill();
 }
