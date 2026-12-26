@@ -116,13 +116,26 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 .cam main{position:fixed;z-index:2;top:0;bottom:0;right:0;width:var(--side);max-width:none;font-size:1.1rem;margin:0;background:#060a26f2;border-left:2px solid #2f5bd0}
 @media (max-width:800px){#cams{right:0;bottom:62vh}.cam main{top:38vh;left:0;width:auto;border:0;border-top:2px solid #2f5bd0}}
 .vid{position:relative;overflow:hidden;min-height:0;border-radius:12px;background:#0b1236;border:2px solid #2f5bd0}
-.vid video{width:100%;height:100%;object-fit:cover}
+.vid video{width:100%;height:100%;object-fit:contain;background:#000}
 .vid.me video{transform:scaleX(-1)}
 .vid b{position:absolute;bottom:4px;right:6px;padding:0 .5rem;border-radius:8px;background:#000a}
 .vid.dead{filter:grayscale(1) brightness(.5);border-color:#666}
 .vid.night video{visibility:hidden}
 .vid.night:after{content:"🌙";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
 :root{--side:clamp(23rem,40vw,36rem)}
+.cam #bg{display:none}.cam #card .face{animation:none}
+.reveal.win{background:radial-gradient(#0d6b42f5,#02130cfa 70%)}
+.reveal.lose{background:radial-gradient(#b00018fa,#1c0004fc 75%)}
+.reveal .stamp{position:relative;z-index:2;font-size:clamp(1.8rem,7vw,3.5rem);font-weight:900;text-align:center;animation:boom .6s 1.9s cubic-bezier(.2,1.8,.4,1) both}
+.reveal.win .stamp{color:#ffe36b;text-shadow:0 0 25px #35ff9a,0 4px 0 #064}
+.reveal.lose .stamp{color:#fff;text-shadow:0 0 25px #f00,0 4px 0 #600}
+.reveal .rcard{height:min(45vh,20rem)}
+.reveal.win .back{box-shadow:0 0 80px #35ff9a}
+.reveal>i.wave,.reveal>i.dot,.reveal>i.flash,.reveal>i.cross{animation:none;opacity:0;pointer-events:none}
+.reveal>i.wave{top:50%;left:50%;width:100px;height:100px;margin:-50px;border:6px solid;border-radius:50%;background:none}
+.reveal>i.dot{width:8px;height:8px;border-radius:50%}
+.reveal>i.flash{inset:0;width:auto;height:auto;background:#ff0018}
+.reveal>i.cross{top:calc(50% - 9px);left:10%;width:80%;height:18px;border-radius:9px;background:#ff1f35;box-shadow:0 0 20px #000}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -275,6 +288,7 @@ function people(t){
   g.globalAlpha=1;g.restore();
 }
 function frame(ms){
+  if(document.body.classList.contains('cam'))return requestAnimationFrame(frame);
   const t=ms/1000,dt=Math.min(.05,t-prev);prev=t;
   g.drawImage(still,0,0,W,H);
   const drift=(t*7)%W;g.drawImage(clouds,drift,0,W,H);g.drawImage(clouds,drift-W,0,W,H);
@@ -302,7 +316,7 @@ const sid=Math.random().toString(36).slice(2),links={},tiles={};
 let stream=null,outbox=[],asked=false,busy=false;
 const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
 async function camOn(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:false});startBtn.remove()}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio:false});startBtn.remove()}
   catch(e){startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا'}
 }
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
@@ -333,11 +347,11 @@ function showCams(on){
 }
 const fakes={};
 function fake(name){
-  const c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d'),hue=[...name].reduce((a,ch)=>a+ch.charCodeAt(0)*47,0)%360;
-  let n=0;const draw=()=>{n+=.15;x.fillStyle='hsl('+hue+',45%,22%)';x.fillRect(0,0,640,480);x.fillStyle='hsl('+hue+',60%,65%)';const y=Math.sin(n)*8;
+  const c=document.createElement('canvas');c.width=320;c.height=180;const x=c.getContext('2d'),hue=[...name].reduce((a,ch)=>a+ch.charCodeAt(0)*47,0)%360;
+  let n=0;x.scale(.5,.375);const draw=()=>{n+=.15;x.fillStyle='hsl('+hue+',45%,22%)';x.fillRect(0,0,640,480);x.fillStyle='hsl('+hue+',60%,65%)';const y=Math.sin(n)*8;
     x.beginPath();x.arc(320,200+y,80,0,7);x.fill();x.beginPath();x.ellipse(320,430+y,160,120,0,0,7);x.fill();
     x.fillStyle='#111';x.fillRect(290,185+y,14,n%6<.3?3:14);x.fillRect(338,185+y,14,n%6<.3?3:14)};
-  draw();setInterval(draw,100);return c.captureStream(10);
+  draw();setInterval(draw,200);return c.captureStream(5);
 }
 async function camTick(){
   if(busy||!room||!token)return;busy=true;
@@ -348,7 +362,9 @@ async function camTick(){
     if(r.on){
       asked=true;
       for(const id in tiles)if(!r.peers.some(p=>p.id===id)){tiles[id].remove();delete tiles[id];drop(id)}
-      cams.style.gridTemplateColumns='repeat('+Math.ceil(Math.sqrt(r.peers.length))+',1fr)';
+      // pick the number of columns that gives the biggest wide pictures
+      let cols=1,best=0;for(let c=1;c<=r.peers.length;c++){const w=Math.min(cams.clientWidth/c,cams.clientHeight/Math.ceil(r.peers.length/c)*16/9);if(w>best){best=w;cols=c}}
+      const cc='repeat('+cols+',1fr)';if(cams.style.gridTemplateColumns!==cc)cams.style.gridTemplateColumns=cc;
       for(const p of r.peers){
         const self=p.id===r.me;
         let d=tiles[p.id];
@@ -362,7 +378,7 @@ async function camTick(){
         // nothing is sent to someone who is not allowed to see
         if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
           // share the upload speed between everyone who is watching
-          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
+          if(t&&want&&links[p.id].pc.connectionState==='connected'&&!links[p.id].tuned){links[p.id].tuned=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){const n=r.peers.filter(x=>!x.bot).length-1,h=stream.getVideoTracks()[0].getSettings().height||720;q.degradationPreference='maintain-framerate';q.encodings[0].maxFramerate=60;q.encodings[0].scaleResolutionDownBy=Math.max(1,h/(n>5?360:n>2?480:720));q.encodings[0].maxBitrate=Math.min(2500000,8000000/Math.max(1,r.peers.filter(x=>!x.bot).length-1));t.sender.setParameters(q).catch(()=>{})}}}
       }
       for(const m of r.mail)await mail(m);
     }
@@ -413,11 +429,27 @@ let voteSel=null;
 function reveal(o){
   hit();document.querySelectorAll('.reveal').forEach(x=>x.remove());
   const d=el('div','',document.body,'reveal');
-  el('h2',o.name+' خرج من اللعبة',d);
+  const caught=o.role==='mafia';d.classList.add(caught?'win':'lose');
+  el('h2',o.name+' خرج من اللعبة',d);el('div',caught?'مسكنا المافيا!':'غلط! مو مافيا',d,'stamp');
   const c=el('div','',d,'rcard'),f=el('div','',c,'rin');
   el('div','؟',f,'face');const back=el('div','',f,'face back');
   el('span',ICONS[o.role],back,'icon');el('b',NAMES[o.role],back);
-  for(let i=0;i<30;i++){const p=el('i','',d);p.style.cssText='left:'+Math.random()*100+'%;animation-delay:'+(1.4+Math.random()*.8)+'s;background:'+['#e0314f','#e8c97a','#fff'][i%3]}
+  for(let i=0;i<(caught?60:0);i++){const p=el('i','',d);p.style.cssText='left:'+Math.random()*100+'%;animation-delay:'+(1.4+Math.random()*.8)+'s;background:'+['#35ff9a','#ffd54a','#fff'][i%3]}
+  setTimeout(()=>{if(!d.isConnected)return;
+    const fx=(cls,css,frames,opt)=>{const e=el('i','',d,cls);e.style.cssText=css;e.animate(frames,Object.assign({fill:'both',easing:'cubic-bezier(.1,.7,.3,1)'},opt))};
+    if(caught){
+      for(let i=0;i<4;i++)fx('wave','border-color:'+(i%2?'#ffd54a':'#35ff9a'),[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:1100,delay:i*220});
+      // fireworks
+      for(let b=0;b<6;b++){const x=10+Math.random()*80,y=10+Math.random()*60,col=['#ffd54a','#35ff9a','#4ad2ff','#ff5ad0','#fff'][b%5];
+        for(let i=0;i<22;i++){const a=i/22*6.28,r=80+Math.random()*90;fx('dot','left:'+x+'%;top:'+y+'%;background:'+col,[{transform:'none',opacity:1},{transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r+40)+'px) scale(.3)',opacity:0}],{duration:900,delay:b*330})}}
+      [523,659,784,1047,1319].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.12,1.4,.16));
+    }else{
+      for(let i=0;i<3;i++)fx('flash','',[{opacity:0},{opacity:.75},{opacity:0}],{duration:450,delay:i*420});
+      for(const r of [45,-45])fx('cross','rotate:'+r+'deg',[{transform:'scale(3)',opacity:0},{transform:'scale(1)',opacity:.85}],{duration:350});
+      [147,139,98].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.25,1.6,.3));
+      if(navigator.vibrate)navigator.vibrate([200,80,200]);
+    }
+  },1900);
   d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5500);
 }
 function tabs(items){
