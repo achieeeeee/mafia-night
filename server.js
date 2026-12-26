@@ -194,6 +194,15 @@ body:not(.cam) #tools button:first-child,.ended #tools button:first-child{displa
 @keyframes gold{to{background-position:-200% 0}}
 .vid b button,.vid b button:hover{background:#d0142c;border-color:#ff7d95;box-shadow:none}
 .vid b button.on,.vid b button.on:hover{background:#178a52;border-color:#8dffcb;box-shadow:none}
+#langs{position:fixed;left:.5rem;bottom:3.2rem;z-index:8;display:flex;gap:.3rem;direction:ltr;padding:.3rem;border-radius:14px;background:#07103ae6;border:2px solid #2f5bd0}
+#langs button{font-size:.8rem;padding:.2rem .7rem;opacity:.55;box-shadow:none}
+#langs button.on{opacity:1;background:#ffd54a;border-color:#ffe9ad;color:#1b1030}
+.cam #cams{padding-bottom:94px}
+main,.vid b,.hostbar,#tools,.splash,.reveal{transition:opacity .26s ease}
+body.fading :is(main,.vid b,.hostbar,#tools,.splash,.reveal){opacity:0}
+html[lang=en] .list .tile{flex-wrap:wrap;justify-content:center}
+html[lang=en] .list .tile span{flex:1 0 100%;text-align:center}
+html[lang=en] .list .tile button{font-size:.75rem}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -401,7 +410,7 @@ function fake(name){
 function layout(){
   const all=Object.values(tiles),n=all.length;if(!n)return;
   const boss=all.some(d=>d.classList.contains('boss'))?1:0,m=n-boss;
-  const W=cams.clientWidth-12,H=cams.clientHeight-58-boss*36;let cols=1,w=0;
+  const W=cams.clientWidth-12,H=cams.clientHeight-100-boss*36;let cols=1,w=0;
   for(let c=1;c<=Math.max(1,m);c++){const rows=Math.ceil(m/c)+boss,t=Math.min((W-(c-1)*6)/c,(H-rows*6)/rows*16/9);if(t>w){w=t;cols=c}}
   for(const d of all){const v=d.querySelector('video'),ratio=v.videoWidth?v.videoWidth/v.videoHeight:16/9,h=w*9/16,tw=Math.min(w,h*ratio);d.style.width=Math.floor(tw)+'px';d.style.height=Math.floor(tw/ratio)+'px'}
 }
@@ -560,8 +569,8 @@ function endScreen(s){
   const keys=Object.keys(nights);
   if(keys.length){
     const bar=el('div','',app,'nights'),box=el('div','',app,'report story');
-    const show=k=>{nightTab=k;box.textContent='';nights[k].forEach(t=>el('p',t,box,'new'));[...bar.children].forEach(b=>b.className=b.textContent===k?'on':'')};
-    keys.forEach(k=>button(k,()=>show(k),bar));
+    const show=k=>{nightTab=k;box.textContent='';nights[k].forEach(t=>el('p',t,box,'new'));[...bar.children].forEach(b=>b.className=b.dataset.k===k?'on':'')};
+    keys.forEach(k=>{button(k,()=>show(k),bar).dataset.k=k});
     if(keys.length===1)bar.classList.add('single');
     show(nights[nightTab]?nightTab:keys[0]);
   }
@@ -735,6 +744,59 @@ async function refresh(){
     if(text!==last){const typing=document.activeElement&&document.activeElement.id==='say';last=text;draw(s);const i=document.getElementById('say');if(typing&&i)i.focus()}
   }catch(e){msg.textContent='انقطع الاتصال، نحاول مرة اخرى'}
 }
+// Language: the site is written in Arabic, English is swapped in on screen
+const EN={'؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
+'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مدني':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
+'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
+'انسخ رابط الدعوة':'Copy invite link','تم نسخ الرابط':'Link copied','احذف':'Remove','البطاقات فقط':'Cards only','اللعبة الكاملة':'Full game','نوع اللعبة: البطاقات فقط':'Game type: cards only','نوع اللعبة: كاملة':'Game type: full','انتظر المدير ليبدا اللعبة':'Waiting for the host to start','وزع الادوار':'Deal the roles',
+'الولد يختار من يسحب معه':'The boy is choosing who to drag','اختر من تسحب معك':'Choose who to drag with you','تاكيد السحب':'Confirm drag','تخطى':'Skip','المدير سيؤكد اختيارك':'The host will confirm your choice','انهاء اللعبة':'End game','وقت التصويت':'Voting time','التصويت الاخير، لازم تختارون واحد':'Final vote: you must choose someone','اختر اسم لاخراجه':'Pick a name to vote out','تخطي، لا احد يخرج':'Skip, nobody goes out',
+'تاكيد':'Confirm','نتيجة الليلة الماضية':'Last night','ملخص الليلة':'Night summary','التالي':'Next','اعلن النتيجة':'Announce result','بطاقتي':'My card','من تقتل؟':'Who do you kill?','من تسكت؟':'Who do you silence?','من تنقذ؟':'Who do you save?','عن من تسال؟':'Who do you check?','خرجت من اللعبة':'You are out','انتظر اللعبة القادمة':'Wait for the next game','انت الان شبح، شاهد بصمت':'You are a ghost now. Watch quietly',
+'ماذا حدث':'What happened','انتظر المدير':'Waiting for the host','اختر المدير للعبة الجديدة':'Choose the host for the new game','العب مرة اخرى':'Play again','رجوع للوبي':'Back to lobby','لم يتم اختيار احد':'Nobody was chosen','مسكنا المافيا!':'We caught the mafia!','غلط! مو مافيا':'Wrong! Not mafia','صوت':'Vote','صوتك':'Voted','انقطع الاتصال، نحاول مرة اخرى':'Connection lost, retrying',
+'المدنيين فازوا':'The civilians win','المافيا فازت':'The mafia wins','لم يقتل احد':'Nobody was killed','انقذت الشخص الصحيح':'You saved the right person','لم يكن هو المستهدف':'That was not the target','الدكتور انقذ الشخص الصح':'The doctor saved the right person','لم يخرج احد بالتصويت':'Nobody was voted out',
+'غير مسموح':'Not allowed','لا يمكن قتل واسكات نفس الشخص':'You cannot kill and silence the same person','اخر مافيا لا يستطيع قتل نفسه':'The last mafia cannot kill himself','لا يمكنك انقاذ نفسك مرتين متتاليتين':'You cannot save yourself twice in a row','اكتب اسمك اولا':'Type your name first','الخادم ممتلئ':'The server is full','هذه الغرفة لم تعد موجودة':'This room no longer exists','الجولة بدات، انتظر حتى تنتهي':'A game is running, wait until it ends','الغرفة ممتلئة':'The room is full','الاسم مستخدم':'That name is taken','المدير فقط يستطيع ذلك':'Only the host can do that','صاحب اللعبة فقط':'Only the game owner','الادوار اكثر من عدد اللاعبين':'More roles than players','لم يتم الاختيار بعد':'No choice made yet','اكمل دور المافيا اولا':'Finish the mafia turn first','الجولة بدات':'A game is running','لم تعد في هذه الغرفة':'You are no longer in this room'};
+const ROLE='(مافيا|طبيب|محقق|ولد|مدني)';
+// sentences that contain a name or a number; $1 is kept
+const RULES=[['^دور '+ROLE+'$','$1 turn'],['^صحي '+ROLE+'$','Wake $1'],['^'+ROLE+' اصحى$','$1, wake up'],['^'+ROLE+' خرج من اللعبة$','$1 is out'],['^(.*) خرج من اللعبة$','$1 is out'],
+['^الجولة ([0-9]+) بدات$','Round $1 begins'],['^الليلة ([0-9]+)$','Night $1'],['^([0-9]+) بوت$','$1 bots'],['^اللاعبون [(]([0-9]+)[)] ?$','Players ($1)'],['^الادوار اكثر من اللاعبين','More roles than players'],['^الباقي يصير مدني:','Civilians:'],['، الليلة ([0-9]+)$',', night $1'],
+['^المافيا معك: ','Your mafia team: '],['^قتل: (.*) [|] اسكات: (.*)$','Kill: $1 | Silence: $2'],['^انقاذ: ','Save: '],['^سؤال: ','Check: '],['^اخرج ','Vote out '],['^انقتل ورجع للحياة: ','Killed but revived: '],['^مات: ','Died: '],['^الساكت مات: ','Silenced player died: '],['ساكت: ','Silenced: '],['^الدكتور ما انقذ الصح، اختار: ','Wrong save, the doctor chose: '],
+['^المافيا [(](.*?)[)] قتلت ','Mafia ($1) killed '],['^المافيا [(](.*?)[)] استهدفت (.*?) والطبيب انقذه','Mafia ($1) targeted $2 and the doctor saved them'],['، واسكتت ',', and silenced '],['^التصويت اخرج ','Voted out: '],['^الولد سحب معه ','The boy dragged '],
+[' [(]المدير[)]',' (Host)'],[' [(]ميت[)]',' (dead)'],[' [(]ساكت[)]',' (silenced)'],[' [(]خرج[)]',' (out)'],[' [(]انت[)]',' (you)'],[' [(]'+ROLE+'[)]',' ($1)'],['( - |: )'+ROLE,'$1$2'],['^المدير: ','Host: '],['بوت ([0-9]+)','Bot $1'],['، ',', ']];
+const RX=RULES.map(x=>[new RegExp(x[0],'g'),x[1]]);
+function toEn(t){
+  const k=t.trim();if(EN[k])return EN[k];
+  let o=k;for(const [r,v] of RX)o=o.replace(r,v);
+  return o.replace(new RegExp(ROLE,'g'),(w,_,i,all)=>{const a=all[i-1],b=all[i+w.length];const edge=c=>!c||' ,():-'.includes(c);return edge(a)&&edge(b)&&o!==k?EN[w]:w});
+}
+let lang='ar';try{lang=localStorage.getItem('lang')==='en'?'en':'ar'}catch(e){}
+const orig=new WeakMap();
+function swap(node,key){
+  const now=node[key];let m=orig.get(node);
+  if(!m||m.shown!==now)m={ar:now};
+  m.shown=lang==='en'&&/[؀-ۿ]/.test(m.ar)?toEn(m.ar):m.ar;
+  orig.set(node,m);if(now!==m.shown)node[key]=m.shown;
+}
+function walk(n){
+  if(n.nodeType===3){const p=n.parentElement;if(p&&!p.closest('#langs,script,style'))swap(n,'data');return}
+  if(n.nodeType!==1||n.id==='langs')return;
+  if(n.placeholder)swap(n,'placeholder');
+  n.childNodes.forEach(walk);
+}
+const langs=el('div','',document.body);langs.id='langs';
+[['ar','العربية'],['en','English']].forEach(([k,label])=>{button(label,()=>setLang(k),langs).dataset.lang=k});
+function paint(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='en'?'ltr':'rtl';
+  [...langs.children].forEach(b=>b.className=b.dataset.lang===lang?'on':'');
+  walk(document.body);document.title=lang==='en'?'Mafia Night':'ليلة المافيا';
+}
+// old words fade out, new words fade in
+function setLang(k){
+  if(k===lang)return;
+  document.body.classList.add('fading');
+  setTimeout(()=>{lang=k;try{localStorage.setItem('lang',k)}catch(e){}paint();fit();document.body.classList.remove('fading')},260);
+}
+new MutationObserver(list=>list.forEach(m=>m.type==='characterData'?walk(m.target):m.addedNodes.forEach(walk))).observe(document.body,{childList:true,subtree:true,characterData:true});
+paint();
 if(token)refresh();else home();
 setInterval(refresh,1500);
 </script></body></html>`;
