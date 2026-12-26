@@ -109,6 +109,19 @@ button{background:linear-gradient(#ff2f55,#a8062b);border:2px solid #ff7d95;box-
 @keyframes blink{from{opacity:.25}}
 @keyframes shine{0%{translate:-200% 0}60%,100%{translate:450% 0}}
 @keyframes bob{50%{scale:1.15;rotate:-6deg}}
+#card.spinning .back{background:repeating-linear-gradient(45deg,#3d0d22 0 12px,#2a0a1a 12px 24px);box-shadow:none}
+#card.spinning .back>*{visibility:hidden}
+#cams{display:none;position:fixed;top:0;bottom:0;left:0;right:23rem;z-index:1;gap:6px;padding:6px;background:#02040fee;grid-auto-rows:1fr}
+.cam #cams{display:grid}
+.cam main{position:fixed;z-index:2;top:0;bottom:0;right:0;width:23rem;max-width:none;margin:0;background:#060a26f2;border-left:2px solid #2f5bd0}
+@media (max-width:800px){#cams{right:0;bottom:62vh}.cam main{top:38vh;left:0;width:auto;border:0;border-top:2px solid #2f5bd0}}
+.vid{position:relative;overflow:hidden;min-height:0;border-radius:12px;background:#0b1236;border:2px solid #2f5bd0}
+.vid video{width:100%;height:100%;object-fit:cover}
+.vid.me video{transform:scaleX(-1)}
+.vid b{position:absolute;bottom:4px;right:6px;padding:0 .5rem;border-radius:8px;background:#000a}
+.vid.dead{filter:grayscale(1) brightness(.5);border-color:#666}
+.vid.night video{visibility:hidden}
+.vid.night:after{content:"🌙";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -279,6 +292,69 @@ function fit(){
 }
 new MutationObserver(fit).observe(app,{childList:true,subtree:true,characterData:true});
 addEventListener('resize',fit);document.fonts.ready.then(fit);
+// Cameras
+const cams=el('div','',document.body);cams.id='cams';
+const sid=Math.random().toString(36).slice(2),links={},tiles={};
+let stream=null,outbox=[],asked=false,busy=false;
+const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
+async function camOn(){
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,frameRate:20},audio:false});startBtn.remove()}
+  catch(e){startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا'}
+}
+function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
+function link(id,theirs){
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),l=links[id]={pc,sid:theirs,at:Date.now()};
+  pc.ontrack=e=>{const v=tiles[id]&&tiles[id].querySelector('video');if(v)v.srcObject=new MediaStream([e.track])};
+  return l;
+}
+// wait until the network addresses are collected, then send one message
+const ready=pc=>new Promise(done=>{if(pc.iceGatheringState==='complete')return done();pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')done()};setTimeout(done,2500)});
+async function offer(id,theirs){
+  const l=link(id,theirs);l.pc.addTransceiver('video',{direction:'sendrecv'});
+  await l.pc.setLocalDescription(await l.pc.createOffer());await ready(l.pc);
+  outbox.push({to:id,data:{sdp:l.pc.localDescription,for:theirs}});
+}
+async function mail(m){
+  if(!stream||!m.data||m.data.for!==sid)return;
+  if(m.data.sdp.type==='offer'){
+    drop(m.from);const l=link(m.from,m.sid);await l.pc.setRemoteDescription(m.data.sdp);
+    l.pc.getTransceivers()[0].direction='sendrecv';
+    await l.pc.setLocalDescription(await l.pc.createAnswer());await ready(l.pc);
+    outbox.push({to:m.from,data:{sdp:l.pc.localDescription,for:m.sid}});
+  }else if(links[m.from]&&links[m.from].pc.signalingState==='have-local-offer')await links[m.from].pc.setRemoteDescription(m.data.sdp);
+}
+function showCams(on){
+  if(document.body.classList.contains('cam')!==on){document.body.classList.toggle('cam',on);fit()}
+  if(!on&&asked){Object.keys(links).forEach(drop);if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;asked=false;cams.prepend(startBtn)}
+}
+async function camTick(){
+  if(busy||!room||!token)return;busy=true;
+  try{
+    const send=outbox.splice(0);
+    const r=await (await fetch('/api/rtc',{method:'POST',body:JSON.stringify({room,token,sid:stream?sid:null,send})})).json();
+    showCams(!!r.on);
+    if(r.on){
+      asked=true;
+      for(const id in tiles)if(!r.peers.some(p=>p.id===id)){tiles[id].remove();delete tiles[id];drop(id)}
+      cams.style.gridTemplateColumns='repeat('+Math.ceil(Math.sqrt(r.peers.length))+',1fr)';
+      for(const p of r.peers){
+        const self=p.id===r.me;
+        let d=tiles[p.id];
+        if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d)}
+        d.classList.toggle('dead',p.dead);d.classList.toggle('night',!self&&!p.see);
+        if(self){const v=d.querySelector('video');if(v.srcObject!==stream)v.srcObject=stream;continue}
+        let l=links[p.id];
+        if(l&&(l.sid!==p.sid||l.pc.connectionState==='failed'||(l.pc.connectionState!=='connected'&&Date.now()-l.at>15000))){drop(p.id);l=null}
+        if(!l&&stream&&p.sid&&r.me<p.id)offer(p.id,p.sid);
+        // nothing is sent to someone who is not allowed to see
+        if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want)}
+      }
+      for(const m of r.mail)await mail(m);
+    }
+  }catch(e){console.error(e)}
+  busy=false;
+}
+setInterval(camTick,1000);
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 let dealt=0,shownRound=0;
 // Ring and sparks that shoot out of the card when it turns, in the colour of the role
@@ -292,8 +368,8 @@ function burst(c,col){
 }
 const ROLE_COLORS={mafia:'#ff2448',doctor:'#27d97c',detective:'#3d8bff',boy:'#ff9a2e',civilian:'#e8c97a'};
 function card(s){
-  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();const spin=c.querySelector('.flip').animate([{transform:'rotateY(0deg)'},{transform:'rotateY(1260deg)'}],{duration:900,easing:'cubic-bezier(.3,.6,.25,1)'});
-    spin.onfinish=()=>burst(c,ROLE_COLORS[s.role]||'#e8c97a');if(navigator.vibrate)navigator.vibrate(30)},app);
+  const c=button('',()=>{if(flipped)return;flipped=true;c.classList.add('open');try{localStorage.setItem('f-'+room,s.game)}catch(e){}fill();c.classList.add('spinning');const spin=c.querySelector('.flip').animate([{transform:'rotateY(0deg)'},{transform:'rotateY(1260deg)'}],{duration:900,easing:'cubic-bezier(.3,.6,.25,1)'});
+    spin.onfinish=()=>{c.classList.remove('spinning');burst(c,ROLE_COLORS[s.role]||'#e8c97a')};if(navigator.vibrate)navigator.vibrate(30)},app);
   c.id='card';if(flipped)c.className='open';
   // the card stays in its place
   c.style.animation='none';
@@ -543,6 +619,23 @@ function winner(room) {
   return !mafia ? 'المدنيين فازوا' : mafia >= alive.length - mafia ? 'المافيا فازت' : null;
 }
 
+// Cameras, full version only. The video goes directly between phones
+function rtc(body, room, me) {
+  if (!room.started || room.mode === 'cards') return { on: false };
+  if (body.sid) { me.sid = String(body.sid).slice(0, 20); me.camAt = Date.now(); }
+  for (const m of (Array.isArray(body.send) ? body.send.slice(0, 40) : [])) {
+    const to = room.players.find(p => p.id === m.to);
+    if (to && JSON.stringify(m).length < 20000) (to.inbox = to.inbox || []).push({ from: me.id, sid: me.sid, data: m.data });
+  }
+  const isHost = p => !p.role, dark = !!room.step || room.done.length > 0;
+  // at night only the manager and the role whose turn it is can see each other
+  const sees = (a, b) => !dark || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step && !a.dead && !b.dead);
+  return {
+    on: true, me: me.id, mail: (me.inbox || []).splice(0),
+    peers: room.players.filter(p => !p.bot).map(p => ({ id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+  };
+}
+
 // Night summary, sent to the manager only
 function report(room) {
   const get = id => room.players.find(p => p.id === id);
@@ -616,6 +709,7 @@ function act(action, body) {
   const room = rooms.get(body.room);
   const me = room && room.players.find(p => p.token === body.token);
   const host = me && me.id === room.host;
+  if (me && action === 'rtc') return rtc(body, room, me);
   if (me && room.started && (action === 'say' || action === 'pick')) return play(action, body, room, me, host);
   // The link sender can also pick the manager, but only between rounds
   if (!me || !(host || (['host', 'mode', 'bots'].includes(action) && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
@@ -703,7 +797,7 @@ http.createServer((req, res) => {
   }
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     let raw = '';
-    req.on('data', d => { raw += d; if (raw.length > 2000) req.destroy(); });
+    req.on('data', d => { raw += d; if (raw.length > (req.url === '/api/rtc' ? 60000 : 2000)) req.destroy(); });
     req.on('end', () => {
       try { send(res, act(url.pathname.slice(5), JSON.parse(raw))); }
       catch { send(res, { error: 'Bad request' }); }
