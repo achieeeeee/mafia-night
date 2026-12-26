@@ -807,12 +807,9 @@ function rtc(body, room, me) {
     const to = room.players.find(p => p.id === m.to);
     if (to && JSON.stringify(m).length < 20000) (to.inbox = to.inbox || []).push({ from: me.id, sid: me.sid, data: m.data });
   }
-  const isHost = p => !p.role, dark = !!room.step || room.done.length > 0;
-  // at night only the manager and the role whose turn it is can see each other
-  const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step && !a.dead && !b.dead);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: true, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
