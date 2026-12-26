@@ -175,6 +175,17 @@ img,video,canvas{-webkit-user-drag:none}
 .nights button{min-width:8rem;opacity:.5}.nights .on{opacity:1;box-shadow:0 0 18px #ffd54a;border-color:#ffd54a}
 .story{min-height:6rem;font-size:1.15rem;box-shadow:0 0 25px #e8c97a44}
 .story p{padding:.3rem}
+#tools{position:fixed;left:.5rem;bottom:.5rem;z-index:8;display:flex;gap:.5rem;direction:ltr}
+#tools button{font-size:.85rem;padding:.35rem .8rem}
+body:not(.cam) #tools button:first-child,.ended #tools button:first-child{display:none}
+.cam #cams{padding-bottom:52px}
+.nights.single button{pointer-events:none;cursor:default}
+.vid.dead{filter:none;border-color:#ff1f35}
+.vid.dead:before{content:"✕";position:absolute;top:4px;right:4px;z-index:2;width:3rem;height:3rem;border-radius:50%;background:#e00020;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:1.9rem;font-weight:900}
+.vid .count{position:absolute;top:4px;right:4px;z-index:2;min-width:2.4rem;height:2.4rem;padding:0 .4rem;border-radius:2rem;background:#ffd54a;color:#1b1030;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900}
+.vid [hidden]{display:none}
+.vid b button{margin-inline-start:.5rem;padding:.1rem .8rem;font-size:.9rem}
+.vid b button.on{background:#178a52;border-color:#8dffcb}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
@@ -328,8 +339,21 @@ const cams=el('div','',document.body);cams.id='cams';
 const sid=Math.random().toString(36).slice(2),links={},tiles={};
 let stream=null,outbox=[],asked=false,busy=false;
 const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
+const tools=el('div','',document.body);tools.id='tools';
+let camOff=false;
+const camBtn=button('',async()=>{
+  if(!stream){camOff=false;await camOn()}else camOff=!camOff;
+  applyCam();
+},tools);
+button('تحديث',()=>location.reload(),tools);
+function applyCam(){
+  if(stream)stream.getVideoTracks().forEach(x=>x.enabled=!camOff);
+  const on=!!stream&&!camOff;camBtn.textContent=on?'اطفي الكاميرا':'شغل الكاميرا';
+  try{sessionStorage.setItem('cam',on?'1':'')}catch(e){}
+}
+camBtn.textContent='شغل الكاميرا';
 async function camOn(){
-  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio:false});startBtn.remove()}
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio:false});startBtn.remove();applyCam()}
   catch(e){startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا'}
 }
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
@@ -356,7 +380,7 @@ async function mail(m){
 }
 function showCams(on){
   if(document.body.classList.contains('cam')!==on){document.body.classList.toggle('cam',on);fit()}
-  if(!on&&asked){Object.keys(links).forEach(drop);if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;asked=false;cams.prepend(startBtn)}
+  if(!on&&asked){Object.keys(links).forEach(drop);if(stream)stream.getTracks().forEach(x=>x.stop());stream=null;asked=false;cams.prepend(startBtn);camOff=false;camBtn.textContent='شغل الكاميرا'}
 }
 const fakes={};
 function fake(name){
@@ -368,7 +392,7 @@ function fake(name){
 }
 function layout(){
   const all=Object.values(tiles),n=all.length;if(!n)return;
-  const W=cams.clientWidth-12,H=cams.clientHeight-12;let cols=1,w=0;
+  const W=cams.clientWidth-12,H=cams.clientHeight-58;let cols=1,w=0;
   for(let c=1;c<=n;c++){const rows=Math.ceil(n/c),t=Math.min((W-(c-1)*6)/c,(H-(rows-1)*6)/rows*16/9);if(t>w){w=t;cols=c}}
   for(const d of all){const v=d.querySelector('video'),ratio=v.videoWidth?v.videoWidth/v.videoHeight:16/9,h=w*9/16,tw=Math.min(w,h*ratio);d.style.width=Math.floor(tw)+'px';d.style.height=Math.floor(tw/ratio)+'px'}
 }
@@ -380,6 +404,8 @@ async function camTick(){
     const r=await (await fetch('/api/rtc',{method:'POST',body:JSON.stringify({room,token,sid:stream?sid:null,send})})).json();
     showCams(!!r.on);
     if(r.on){
+      // after a refresh the camera comes back by itself
+      if(!asked){let was='';try{was=sessionStorage.getItem('cam')}catch(e){}if(was&&!stream)camOn()}
       asked=true;
       for(const id in tiles)if(!r.peers.some(p=>p.id===id)){tiles[id].remove();delete tiles[id];drop(id)}
       // pick the number of columns that gives the biggest wide pictures
@@ -388,7 +414,11 @@ async function camTick(){
         const self=p.id===r.me;
         let d=tiles[p.id];
         if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d)}
-        d.classList.toggle('dead',p.dead);d.classList.toggle('night',!self&&!p.see);
+        d.classList.toggle('dead',p.dead);
+        const bar=d.querySelector('b');
+        const vb=bar.querySelector('button')||button('صوت',()=>api('suspect',{id:p.id}).then(camTick),bar);
+        vb.hidden=!p.can;vb.classList.toggle('on',p.mine);vb.textContent=p.mine?'صوتك':'صوت';
+        const num=d.querySelector('.count')||el('span','',d,'count');num.hidden=p.votes===null;num.textContent=p.votes;d.classList.toggle('night',!self&&!p.see);
         if(p.bot){const v=d.querySelector('video');if(!v.srcObject)v.srcObject=fakes[p.id]||(fakes[p.id]=fake(p.name));continue}
         if(self){const v=d.querySelector('video');if(v.srcObject!==stream)v.srcObject=stream;continue}
         let l=links[p.id];
@@ -521,6 +551,7 @@ function endScreen(s){
     const bar=el('div','',app,'nights'),box=el('div','',app,'report story');
     const show=k=>{nightTab=k;box.textContent='';nights[k].forEach(t=>el('p',t,box,'new'));[...bar.children].forEach(b=>b.className=b.textContent===k?'on':'')};
     keys.forEach(k=>button(k,()=>show(k),bar));
+    if(keys.length===1)bar.classList.add('single');
     show(nights[nightTab]?nightTab:keys[0]);
   }
   if(s.owner){picker(s);button('رجوع للوبي',()=>call('reset'))}
@@ -781,7 +812,7 @@ function rtc(body, room, me) {
   const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step && !a.dead && !b.dead);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -859,6 +890,12 @@ function act(action, body) {
   const me = room && room.players.find(p => p.token === body.token);
   const host = me && me.id === room.host;
   if (me && action === 'rtc') return rtc(body, room, me);
+  if (me && action === 'suspect') {
+    const t = room.players.find(p => p.id === body.id && p.role && !p.dead);
+    if (!room.started || !room.voting || !me.role || me.dead || !t || t === me) return { error: 'غير مسموح' };
+    if (room.votes[me.id] === t.id) delete room.votes[me.id]; else room.votes[me.id] = t.id;
+    return { ok: true };
+  }
   if (me && room.started && (action === 'say' || action === 'pick')) return play(action, body, room, me, host);
   // The link sender can also pick the manager, but only between rounds
   if (!me || !(host || (['host', 'mode', 'bots', 'again'].includes(action) && me.id === room.owner))) return { error: 'المدير فقط يستطيع ذلك' };
@@ -912,8 +949,8 @@ function act(action, body) {
     const killers = room.players.filter(p => p.role === 'mafia' && (!p.dead || p === dead)).map(p => p.name).join('، ');
     if (target) room.log.push('الليلة ' + room.night + ': المافيا (' + killers + ') ' + (dead ? 'قتلت ' + target.name : 'استهدفت ' + target.name + ' والطبيب انقذه') + (quiet ? '، واسكتت ' + quiet.name : ''));
     room.quiet = quiet ? quiet.id : null;
-    room.news = (dead ? 'مات: ' + dead.name : 'لم يمت احد') + (quiet ? ' | ساكت: ' + quiet.name : '');
-    room.report = report(room); room.night++; newNight(room); room.voting = !winner(room);
+    room.news = (dead ? 'مات: ' + dead.name : 'لم يقتل احد') + (quiet ? ' | ساكت: ' + quiet.name : '');
+    room.votes = {}; room.report = report(room); room.night++; newNight(room); room.voting = !winner(room);
   } else if (room.started) return { error: 'الجولة بدات' };
   else if (action === 'bots') {
     if (me.id !== room.owner) return { error: 'صاحب اللعبة فقط' };
@@ -943,11 +980,11 @@ function act(action, body) {
     }
     playing.forEach((p, i) => p.role = deck[i]);
     room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
-    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = [];
+    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {};
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
-  if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && finalVote(room)) room.voting = true;
+  if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && finalVote(room)) { room.voting = true; room.votes = {}; }
   if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && winner(room)) room.host = room.owner;
   return { ok: true };
 }
