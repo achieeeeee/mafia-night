@@ -1,5 +1,6 @@
 const http = require('http');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const ROLES = ['mafia', 'doctor', 'detective', 'boy'];
 const rooms = new Map();
 
@@ -293,9 +294,20 @@ html[lang=en] .list .tile button{font-size:.75rem}
 @keyframes swing{from{rotate:-35deg}to{rotate:35deg}}
 @keyframes spin{to{rotate:360deg}}
 @keyframes throb2{50%{scale:1.04}}
+#card,#card:hover,#card:focus,#card:active{border:0;outline:0;box-shadow:none;background:none;filter:none;-webkit-tap-highlight-color:transparent}
+.tile{animation:none}
+.vid .rl{margin-inline-start:.4rem;padding:0 .45rem;border-radius:6px;font-size:.85rem}
+#card .back.r-civilian,.rin .back.r-civilian{background:linear-gradient(#111c52,#7a3d78,#f0935a,#7a3d78,#111c52);background-size:100% 400%;animation:dusk 8s linear infinite;border-color:#ffe0a0}
+.back.r-civilian>:not(.town){position:relative;z-index:1}
+.town{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.town:after{content:"";position:absolute;left:0;right:0;bottom:0;height:24%;background:#140d26;clip-path:polygon(0 45%,10% 45%,16% 15%,23% 45%,34% 45%,34% 5%,46% 5%,46% 55%,60% 55%,68% 20%,76% 55%,86% 55%,86% 28%,100% 28%,100% 100%,0 100%)}
+.town i{position:absolute;bottom:-8%;width:12px;height:17px;border-radius:6px 6px 4px 4px;background:#ffd066;box-shadow:0 0 14px 5px #ff9a2e99;animation:lantern 5s linear infinite}
+.spk{z-index:11}
+@keyframes dusk{to{background-position:0 400%}}
+@keyframes lantern{0%{bottom:-8%;opacity:0}15%{opacity:1}100%{bottom:100%;opacity:0;translate:22px 0}}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
-const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مدني'};
+const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مواطن'};
 const ICONS={mafia:'🔪',doctor:'🩺',detective:'🕵️',boy:'👦',civilian:'👤'};
 const app=document.getElementById('app'),msg=document.getElementById('msg');
 let room=(new URLSearchParams(location.search).get('room')||'').toUpperCase(),token=null,last='',seen=new Set();
@@ -345,7 +357,7 @@ function shape(c,col,p){c.fillStyle=col;c.beginPath();p.forEach((q,i)=>i?c.lineT
 const clouds=document.createElement('canvas');let glints=[];
 const R=(a,b)=>a+Math.random()*(b-a);
 function size(){
-  D=Math.min(Math.max(devicePixelRatio||1,1.4),2);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
+  D=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;cv.width=still.width=clouds.width=W*D;cv.height=still.height=clouds.height=H*D;
   const c=still.getContext('2d');c.setTransform(D,0,0,D,0,0);g.setTransform(D,0,0,D,0,0);
   const hz=H*.78,sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#040a24');sky.addColorStop(.55,'#0e2670');sky.addColorStop(1,'#213f8f');box(c,0,0,W,H,sky);
   for(let i=0;i<90;i++)box(c,R(0,W),R(0,hz*.6),1.5,1.5,'#cfe0ff88');
@@ -421,6 +433,7 @@ function people(t){
 }
 function frame(ms){
   if(document.body.classList.contains('cam')&&!document.body.classList.contains('ended'))return requestAnimationFrame(frame);
+  if(ms/1000-prev<.031)return requestAnimationFrame(frame);
   const t=ms/1000,dt=Math.min(.05,t-prev);prev=t;
   g.drawImage(still,0,0,W,H);
   const drift=(t*7)%W;g.drawImage(clouds,drift,0,W,H);g.drawImage(clouds,drift-W,0,W,H);
@@ -445,7 +458,7 @@ addEventListener('resize',fit);document.fonts.ready.then(fit);
 // Cameras
 const cams=el('div','',document.body);cams.id='cams';
 const sid=Math.random().toString(36).slice(2),links={},tiles={};
-let stream=null,outbox=[],asked=false,busy=false;
+let stream=null,outbox=[],asked=false,busy=false,tickAgain=false;
 const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
 const tools=el('div','',document.body);tools.id='tools';
 let camOff=false;
@@ -507,7 +520,7 @@ function layout(){
 }
 addEventListener('resize',()=>setTimeout(layout,0));
 async function camTick(){
-  if(busy||!room||!token)return;busy=true;
+  if(!room||!token)return;if(busy){tickAgain=true;return}busy=true;
   try{
     const send=outbox.splice(0);
     const r=await (await fetch('/api/rtc',{method:'POST',body:JSON.stringify({room,token,sid:stream?sid:null,send})})).json();
@@ -526,8 +539,10 @@ async function camTick(){
         d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
         const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
         const bar=d.querySelector(':scope>b');
+        const rl=bar.querySelector('.rl')||el('span','',bar,'rl');rl.hidden=!p.role;
+        if(rl.dataset.role!==(p.role||'')){rl.dataset.role=p.role||'';rl.textContent=p.role?NAMES[p.role]:'';rl.style.background=p.role?{mafia:'#c0102a',doctor:'#12764f',detective:'#1c55b0',boy:'#a85410',civilian:'#6f5c30'}[p.role]:''}
         const vb=bar.querySelector('button')||button('صوت',null,bar);
-        vb.onclick=e=>{e.stopPropagation();return (p.pull?api('pick',{kind:'drag',id:p.id}):api('suspect',{id:p.id})).then(camTick)};
+        vb.onclick=e=>{e.stopPropagation();if(!p.pull){vb.classList.toggle('on');vb.textContent=vb.classList.contains('on')?'صوتك':'صوت'}return (p.pull?api('pick',{kind:'drag',id:p.id}):api('suspect',{id:p.id})).then(camTick)};
         d.classList.toggle('target',p.target);d.classList.toggle('prey',p.pull);
         if(p.pull&&!d.querySelector('.scope'))el('div','',d,'scope');
         if(p.target&&!d.querySelector('.bind')){const x=el('div','',d,'bind');el('i','',x);el('i','',x);el('span','سيذهب معك',x,'doom');beat([0,.25,.5])}
@@ -549,7 +564,7 @@ async function camTick(){
       for(const m of r.mail)await mail(m);
     }
   }catch(e){console.error(e)}
-  busy=false;
+  busy=false;if(tickAgain){tickAgain=false;setTimeout(camTick,0)}
 }
 setInterval(camTick,1000);
 ['copy','cut','contextmenu','dragstart','selectstart'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault()}));
@@ -585,6 +600,8 @@ const TAG={mafia:'القتل في الظلام',doctor:'انقذ الارواح'
 function face(back,role){
   back.classList.add('r-'+role);
   el('span','',back,'art').innerHTML=ART[role];
+  if(role==='civilian'){const t=el('div','',back,'town');
+    for(let i=0;i<9;i++){const x=el('i','',t);x.style.cssText='left:'+(6+i*11)%92+'%;animation-delay:-'+(i*.7)+'s;animation-duration:'+(4+i%3)+'s'}}
   el('b',NAMES[role],back,'role');el('span',TAG[role],back,'tag');
 }
 function card(s){
@@ -890,7 +907,7 @@ function lobby(s){
     button('−',()=>call('settings',{role:r,delta:-1}),t);
   });
   const need=s.players.length-1,total=ROLES.reduce((a,r)=>a+s.counts[r],0);
-  el('p',total>need?'الادوار اكثر من اللاعبين ('+total+' / '+need+')':'الباقي يصير مدني: '+(need-total));
+  el('p',total>need?'الادوار اكثر من اللاعبين ('+total+' / '+need+')':'الباقي يصير مواطن: '+(need-total));
   button('وزع الادوار',()=>call('start'),app,'go').disabled=total>need||need<1;
 }
 const asks=el('div','',document.body);asks.id='asks';
@@ -903,6 +920,8 @@ function showAsks(list){
 }
 async function refresh(){
   if(!token)return;
+  if(refreshing){again=true;return}
+  refreshing=true;
   try{
     const r=await fetch('/api/state?room='+room,{headers:{'x-token':token}});
     const s=await r.json();
@@ -912,22 +931,26 @@ async function refresh(){
     const text=JSON.stringify(s);
     if(text!==last){const typing=document.activeElement&&document.activeElement.id==='say';last=text;draw(s);const i=document.getElementById('say');if(typing&&i)i.focus()}
   }catch(e){msg.textContent='انقطع الاتصال، نحاول مرة اخرى'}
+  finally{refreshing=false;if(again){again=false;setTimeout(refresh,0)}}
 }
+let refreshing=false,again=false;
+// a tapped choice lights up before the server answers
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#app .list button');if(b&&!b.disabled){[...b.parentElement.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}},true);
 // Language: the site is written in Arabic, English is swapped in on screen
 const EN={'اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
-'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مدني':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
+'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مواطن':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
 'انسخ رابط الدعوة':'Copy invite link','تم نسخ الرابط':'Link copied','احذف':'Remove','البطاقات فقط':'Cards only','اللعبة الكاملة':'Full game','نوع اللعبة: البطاقات فقط':'Game type: cards only','نوع اللعبة: كاملة':'Game type: full','انتظر المدير ليبدا اللعبة':'Waiting for the host to start','وزع الادوار':'Deal the roles',
 'الولد يختار من يسحب معه':'The boy is choosing who to drag','اختر من تسحب معك':'Choose who to drag with you','تاكيد السحب':'Confirm drag','تخطى':'Skip','المدير سيؤكد اختيارك':'The host will confirm your choice','انهاء اللعبة':'End game','وقت التصويت':'Voting time','التصويت الاخير، لازم تختارون واحد':'Final vote: you must choose someone','اختر اسم لاخراجه':'Pick a name to vote out','تخطي، لا احد يخرج':'Skip, nobody goes out',
 'تاكيد':'Confirm','نتيجة الليلة الماضية':'Last night','ملخص الليلة':'Night summary','التالي':'Next','اعلن النتيجة':'Announce result','بطاقتي':'My card','من تقتل؟':'Who do you kill?','من تسكت؟':'Who do you silence?','من تنقذ؟':'Who do you save?','عن من تسال؟':'Who do you check?','خرجت من اللعبة':'You are out','انتظر اللعبة القادمة':'Wait for the next game','انت الان شبح، شاهد بصمت':'You are a ghost now. Watch quietly',
 'ماذا حدث':'What happened','انتظر المدير':'Waiting for the host','اختر المدير للعبة الجديدة':'Choose the host for the new game','العب مرة اخرى':'Play again','رجوع للوبي':'Back to lobby','لم يتم اختيار احد':'Nobody was chosen','مسكنا المافيا!':'We caught the mafia!','غلط! مو مافيا':'Wrong! Not mafia','صوت':'Vote','صوتك':'Voted','انقطع الاتصال، نحاول مرة اخرى':'Connection lost, retrying',
-'المدنيين فازوا':'The civilians win','المافيا فازت':'The mafia wins','لم يقتل احد':'Nobody was killed','انقذت الشخص الصحيح':'You saved the right person','لم يكن هو المستهدف':'That was not the target','الدكتور انقذ الشخص الصح':'The doctor saved the right person','لم يخرج احد بالتصويت':'Nobody was voted out',
+'المواطنين فازوا':'The civilians win','المافيا فازت':'The mafia wins','لم يقتل احد':'Nobody was killed','انقذت الشخص الصحيح':'You saved the right person','لم يكن هو المستهدف':'That was not the target','الدكتور انقذ الشخص الصح':'The doctor saved the right person','لم يخرج احد بالتصويت':'Nobody was voted out',
 'غير مسموح':'Not allowed','لا يمكن قتل واسكات نفس الشخص':'You cannot kill and silence the same person','اخر مافيا لا يستطيع قتل نفسه':'The last mafia cannot kill himself','لا يمكنك انقاذ نفسك مرتين متتاليتين':'You cannot save yourself twice in a row','اكتب اسمك اولا':'Type your name first','الخادم ممتلئ':'The server is full','هذه الغرفة لم تعد موجودة':'This room no longer exists','الجولة بدات، انتظر حتى تنتهي':'A game is running, wait until it ends','الغرفة ممتلئة':'The room is full','الاسم مستخدم':'That name is taken','المدير فقط يستطيع ذلك':'Only the host can do that','صاحب اللعبة فقط':'Only the game owner','الادوار اكثر من عدد اللاعبين':'More roles than players','لم يتم الاختيار بعد':'No choice made yet','اكمل دور المافيا اولا':'Finish the mafia turn first','الجولة بدات':'A game is running','لم تعد في هذه الغرفة':'You are no longer in this room'};
-const ROLE='(مافيا|طبيب|محقق|ولد|مدني)';
+const ROLE='(مافيا|طبيب|محقق|ولد|مواطن)';
 // sentences that contain a name or a number; $1 is kept
 const RULES=[['^(.*) انسحب مع الولد$','$1 was dragged out by the boy'],['^دور '+ROLE+'$','$1 turn'],['^صحي '+ROLE+'$','Wake $1'],['^'+ROLE+' اصحى$','$1, wake up'],['^'+ROLE+' خرج من اللعبة$','$1 is out'],['^(.*) خرج من اللعبة$','$1 is out'],
-['^الجولة ([0-9]+) بدات$','Round $1 begins'],['^الليلة ([0-9]+)$','Night $1'],['^([0-9]+) بوت$','$1 bots'],['^اللاعبون [(]([0-9]+)[)] ?$','Players ($1)'],['^الادوار اكثر من اللاعبين','More roles than players'],['^الباقي يصير مدني:','Civilians:'],['، الليلة ([0-9]+)$',', night $1'],
+['^الجولة ([0-9]+) بدات$','Round $1 begins'],['^الليلة ([0-9]+)$','Night $1'],['^([0-9]+) بوت$','$1 bots'],['^اللاعبون [(]([0-9]+)[)] ?$','Players ($1)'],['^الادوار اكثر من اللاعبين','More roles than players'],['^الباقي يصير مواطن:','Civilians:'],['، الليلة ([0-9]+)$',', night $1'],
 ['^المافيا معك: ','Your mafia team: '],['^قتل: (.*) [|] اسكات: (.*)$','Kill: $1 | Silence: $2'],['^انقاذ: ','Save: '],['^سؤال: ','Check: '],['^اخرج ','Vote out '],['^انقتل ورجع للحياة: ','Killed but revived: '],['^مات: ','Died: '],['^الساكت مات: ','Silenced player died: '],['ساكت: ','Silenced: '],['^الدكتور ما انقذ الصح، اختار: ','Wrong save, the doctor chose: '],
 ['^المافيا [(](.*?)[)] قتلت ','Mafia ($1) killed '],['^المافيا [(](.*?)[)] استهدفت (.*?) والطبيب انقذه','Mafia ($1) targeted $2 and the doctor saved them'],['، واسكتت ',', and silenced '],['^التصويت اخرج ','Voted out: '],['^الولد سحب معه ','The boy dragged '],
 [' [(]المدير[)]',' (Host)'],[' [(]ميت[)]',' (dead)'],[' [(]ساكت[)]',' (silenced)'],[' [(]خرج[)]',' (out)'],[' [(]انت[)]',' (you)'],[' [(]'+ROLE+'[)]',' ($1)'],['( - |: )'+ROLE,'$1$2'],['^المدير: ','Host: '],['بوت ([0-9]+)','Bot $1'],['، ',', ']];
@@ -973,7 +996,7 @@ function setDock(open){panel.hidden=!open;arrow.textContent=open?'▼':'▲';try
 let dockOpen='';try{dockOpen=localStorage.getItem('dock')}catch(e){}
 setDock(!!dockOpen);
 if(token)refresh();else home();
-setInterval(refresh,1500);
+setInterval(()=>{if(!document.hidden)refresh()},800);
 </script></body></html>`;
 
 const send = (res, data, type = 'application/json') => {
@@ -1018,8 +1041,9 @@ function view(code, room, me) {
       const find = id => room.players.find(p => p.id === id);
       if (me.role === 'detective' && room.done.includes('detective')) {
         const t = find(room.picks.check);
-        if (t) s.checked = { name: t.name, role: t.role };
-        if (t) s.result = t.name + ': ' + { mafia: 'مافيا', doctor: 'طبيب', detective: 'محقق', boy: 'ولد', civilian: 'مدني' }[t.role];
+        const seen = t && (t.role === 'mafia' ? 'mafia' : 'civilian');
+        if (t) s.checked = { name: t.name, role: seen };
+        if (t) s.result = t.name + ': ' + (seen === 'mafia' ? 'مافيا' : 'مواطن');
       }
       if (me.role === 'doctor' && room.done.includes('doctor') && room.picks.save)
         s.result = room.picks.save === room.picks.kill ? 'انقذت الشخص الصحيح' : 'لم يكن هو المستهدف';
@@ -1040,7 +1064,7 @@ function winner(room) {
   const all = room.players.filter(p => p.role), alive = all.filter(p => !p.dead);
   const mafia = alive.filter(p => p.role === 'mafia').length;
   if (!all.some(p => p.role === 'mafia')) return null;
-  return !mafia ? 'المدنيين فازوا' : mafia >= alive.length - mafia ? 'المافيا فازت' : null;
+  return !mafia ? 'المواطنين فازوا' : mafia >= alive.length - mafia ? 'المافيا فازت' : null;
 }
 
 // One mafia and two others with no doctor: they must vote now, no skip and no more nights
@@ -1063,7 +1087,7 @@ function rtc(body, room, me) {
   const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead && p !== me), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), role: me.id === room.host && p.role ? p.role : null, boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -1261,6 +1285,8 @@ function act(action, body) {
   return { ok: true };
 }
 
+const ZIPPED = zlib.gzipSync(PAGE);
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/state') {
@@ -1277,6 +1303,10 @@ http.createServer((req, res) => {
       catch { send(res, { error: 'Bad request' }); }
     });
     return;
+  }
+  if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-encoding': 'gzip', 'cache-control': 'no-store', vary: 'accept-encoding' });
+    return res.end(ZIPPED);
   }
   send(res, PAGE, 'text/html');
 }).listen(process.env.PORT || 3000);
