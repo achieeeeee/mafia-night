@@ -305,6 +305,25 @@ html[lang=en] .list .tile button{font-size:.75rem}
 .spk{z-index:11}
 @keyframes dusk{to{background-position:0 400%}}
 @keyframes lantern{0%{bottom:-8%;opacity:0}15%{opacity:1}100%{bottom:100%;opacity:0;translate:22px 0}}
+/* one smooth label: name, role, vote */
+.vid b{display:flex;align-items:center;gap:.5rem;bottom:8px;padding:.25rem .4rem;padding-inline-start:.9rem;border-radius:999px;background:#060c26d9;border:1px solid #ffffff30;box-shadow:0 4px 14px #0009;line-height:1.5}
+.vid b:not(:has(button:not([hidden]))):not(:has(.rl:not([hidden]))){padding-inline-end:.9rem}
+.vid .rl{margin:0;padding:.05rem .75rem;border-radius:999px;font-size:.82rem;box-shadow:inset 0 1px 0 #ffffff40;animation:fadein .4s;background:linear-gradient(#8a7440,#62512a)!important}
+.vid .rl[data-role=mafia]{background:linear-gradient(#e8293f,#a50d22)!important}
+.vid .rl[data-role=doctor]{background:linear-gradient(#1f9b6e,#0f6346)!important}
+.vid .rl[data-role=detective]{background:linear-gradient(#2f74e0,#17479a)!important}
+.vid .rl[data-role=boy]{background:linear-gradient(#e07a1c,#99470a)!important}
+.vid b button{margin:0;border-radius:999px;border-width:1px}
+.vid{transition:box-shadow .35s}
+.vid.lead{box-shadow:0 0 0 5px #ff1f35,0 0 34px #ff1f35;animation:lead 1s ease-in-out infinite;z-index:2}
+@keyframes lead{50%{box-shadow:0 0 0 8px #ff5a6a,0 0 60px 12px #ff1f35}}
+/* citizen card: one warm bronze that matches the picture */
+#card .back.r-civilian,.rin .back.r-civilian{background:radial-gradient(circle at 50% 38%,#8a7440,#4a3c1c 60%,#2a210e);animation:none;border-color:#f0dca0;box-shadow:inset 0 0 40px #e8c97a66}
+.r-civilian .town:before{background:#3a2e1899}.r-civilian .town:after{background:#1c1508}
+#peekbtn{position:fixed;left:50%;bottom:.5rem;transform:translateX(-50%);z-index:8;padding:.35rem 1.4rem;border-radius:999px;white-space:nowrap}
+.peek{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#04061af2;animation:fadein .25s}
+.peek .rin{width:min(75vw,18rem);height:min(65vh,27rem);animation:rise .35s both;position:relative}
+.peek .rin .back{transform:none}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مواطن'};
@@ -537,6 +556,7 @@ async function camTick(){
         let d=tiles[p.id];
         if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d)}
         d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
+        const top=Math.max(0,...r.peers.map(x=>x.votes||0));d.classList.toggle('lead',top>0&&p.votes===top);
         const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
         const bar=d.querySelector(':scope>b');
         const rl=bar.querySelector('.rl')||el('span','',bar,'rl');rl.hidden=!p.role;
@@ -570,6 +590,11 @@ setInterval(camTick,1000);
 ['copy','cut','contextmenu','dragstart','selectstart'].forEach(n=>document.addEventListener(n,e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault()}));
 // the keyboard cannot press buttons behind an announcement either
 document.addEventListener('keydown',e=>{if(document.querySelector('.splash,.reveal'))e.preventDefault()},true);
+const peekBtn=button('شوف بطاقتي',()=>{
+  if(!S||!S.role)return;
+  const o=el('div','',document.body,'peek'),box=el('div','',o,'rin'),b=el('div','',box,'face back');
+  face(b,S.role);el('p','اضغط للاغلاق',o);o.onclick=()=>o.remove();
+},document.body);peekBtn.id='peekbtn';peekBtn.hidden=true;
 const pullbar=el('div','',document.body);pullbar.id='pull';pullbar.hidden=true;
 let testOpen=false,botCount=6,scene='',S,tab='card',flipped=false,draft='',lastStep=null;
 let dealt=0,shownRound=0;
@@ -782,6 +807,8 @@ function draw(s){
   if(S&&s.final&&!S.final)setTimeout(()=>splash('⚖️','التصويت الاخير، لازم تختارون واحد'),s.out&&s.out.n!==(S.out&&S.out.n)?9000:4200);
   if(S&&s.started&&s.skips>(S.skips||0))splash('🤝','لم يتم اختيار احد');
   if(document.body.classList.contains('ended')!==!!s.end){document.body.classList.toggle('ended',!!s.end);setTimeout(()=>{fit();dispatchEvent(new Event('resize'))},0)}
+  peekBtn.hidden=!(s.started&&s.voting&&!s.host&&!s.winner&&s.role&&s.alive);
+  if(peekBtn.hidden)document.querySelectorAll('.peek').forEach(x=>x.remove());
   scene=key;S=s;const typing=document.activeElement&&document.activeElement.id==='say';
   app.textContent='';
   if(s.owner){
@@ -937,7 +964,7 @@ let refreshing=false,again=false;
 // a tapped choice lights up before the server answers
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#app .list button');if(b&&!b.disabled){[...b.parentElement.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}},true);
 // Language: the site is written in Arabic, English is swapped in on screen
-const EN={'اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+const EN={'اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','شوف بطاقتي':'Peek at my card','اضغط للاغلاق':'Tap to close','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
 'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مواطن':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
