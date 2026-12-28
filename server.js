@@ -392,6 +392,23 @@ html[lang=en] .list .tile button{font-size:.75rem}
 @keyframes jail{from{translate:0 -110vh}}
 @keyframes quake{15%,55%{translate:-22px 10px}35%,75%{translate:22px -10px}}
 @keyframes glowtext{to{scale:1.08;text-shadow:0 0 55px #35ff9a,0 0 90px #ffd54a,0 5px 0 #064}}
+.reveal.win{background:#060d24}
+.town-night{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 14% 16%,#eef4ff 0 4vmin,#8fb4ff33 4.5vmin,transparent 16vmin),linear-gradient(#050b22,#12245c 75%,#1b2f6b)}
+.town-night:before{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:radial-gradient(#ffc24a 22%,transparent 26%) 0 0/34px 42px,#070d24;clip-path:polygon(0 40%,8% 40%,8% 12%,17% 12%,17% 55%,27% 55%,27% 0,36% 0,36% 45%,48% 45%,48% 25%,58% 25%,58% 58%,68% 58%,68% 6%,78% 6%,78% 48%,89% 48%,89% 20%,100% 20%,100% 100%,0 100%)}
+.reveal.win .police{background:linear-gradient(90deg,#ff002266,transparent 28%,transparent 72%,#0057ff66)}
+@keyframes copl{50%{background:linear-gradient(90deg,#0057ff66,transparent 28%,transparent 72%,#ff002266)}}
+.car,.cop,.folk{position:absolute;pointer-events:none;z-index:1}
+.car{bottom:15vh;width:min(32vw,23rem)}.car.l{left:-2vw;animation:drivel 1s .2s cubic-bezier(.2,1,.3,1) both}.car.r{right:-2vw;transform:scaleX(-1);animation:driver 1s .2s cubic-bezier(.2,1,.3,1) both}
+.car svg,.cop svg{width:100%;display:block}
+.lr,.lb{animation:blink .25s steps(1) infinite alternate}.lb{animation-delay:-.25s}
+.cop{bottom:20vh;width:min(14vw,9rem);animation:rise .6s .8s both}.cop.l{left:14vw}.cop.r{right:14vw;transform:scaleX(-1)}
+.folk{left:0;right:0;bottom:-1vh;display:flex;justify-content:space-around;align-items:flex-end}
+.folk i{width:7.5vw;max-width:5.5rem;animation:hop .45s ease-in-out infinite alternate}.folk svg{width:100%;display:block}
+.reveal.win .back{box-shadow:0 0 60px #4a8cff}
+.reveal.win>.stamp{color:#fff;text-shadow:0 0 25px #2f7bff,0 5px 0 #0b1d52;animation:boom .7s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes drivel{from{translate:-60vw 0}}
+@keyframes driver{from{translate:60vw 0}}
+.oldnames{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem}.oldnames button{padding:.25rem .9rem;border-radius:999px;background:#07103a;box-shadow:none}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مواطن'};
@@ -408,9 +425,11 @@ async function api(action,data){
   const j=await r.json();msg.textContent=j.error||'';return j;
 }
 let oldToken=null;
+function oldNames(){try{return JSON.parse(localStorage.getItem('names'))||[]}catch(e){return[]}}
+function saveName(n){n=String(n).trim();if(n)try{localStorage.setItem('names',JSON.stringify([n,...oldNames().filter(x=>x!==n)].slice(0,5)))}catch(e){}}
 async function enter(action,name){
   const j=await api(action,{name,old:oldToken});if(j.error)return;
-  room=j.room;token=j.token;
+  saveName(name);room=j.room;token=j.token;
   try{localStorage.setItem('t-'+room,token)}catch(e){}
   history.replaceState(null,'','?room='+room);refresh();
 }
@@ -419,6 +438,8 @@ function home(){
   el('span','🕴️',app,'icon').style.textAlign='center';
   el('p',room?'ادخل اسمك وانضم للعبة':'انشئ لعبة وارسل الرابط لاصحابك');
   const n=el('input','');n.placeholder='اسمك';n.maxLength=20;
+  const old=oldNames();
+  if(old.length){el('p','اسماء استعملتها من قبل');const row=el('div','',app,'oldnames');old.forEach(x=>button(x,()=>{n.value=x},row))}
   button(room?'انضم':'انشئ لعبة',()=>enter(room?'join':'create',n.value));
   if(room){el('p','كنت في اللعبة؟ اكتب نفس اسمك');button('ارجع لمقعدي',()=>enter('rejoin',n.value))}
 }
@@ -790,38 +811,25 @@ function wake(role){
   setTimeout(()=>d.remove(),4000);
 }
 function beat(times){times.forEach(t=>ac&&!muted&&ac.state==='running'&&note(70,ac.currentTime+t,.35,.5))}
-// fireworks with tails, confetti and money, all on one canvas so it stays smooth
-function party(d){
-  const cv=el('canvas','',d,'party'),g=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight,R=Math.random,bits=[];
-  const cols=['#ffd54a','#35ff9a','#4ad2ff','#ff5ad0','#ffffff','#ff7a2e'];
-  const boom=(x,y,n,v)=>{const col=cols[R()*cols.length|0];for(let i=0;i<n;i++){const a=i/n*6.283,k=v*(.55+R()*.45);bits.push({x,y,vx:Math.cos(a)*k,vy:Math.sin(a)*k,life:1,col,t:0})}};
-  boom(W/2,H/2,110,Math.max(W,H)*.75);
-  for(let i=0;i<150;i++)bits.push({x:R()*W,y:-R()*H,vy:90+R()*170,vx:0,col:cols[i%6],t:1,r:R()*6,money:i%9===0});
-  let last=performance.now(),next=.3,age=0;
-  const step=now=>{if(!d.isConnected)return;const dt=Math.min(.05,(now-last)/1000);last=now;age+=dt;
-    if(age>next&&age<7){next+=.3;boom(W*(.1+R()*.8),H*(.08+R()*.45),46,170+R()*170)}
-    g.clearRect(0,0,W,H);
-    for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.x+=b.vx*dt;b.y+=b.vy*dt;
-      if(b.t){b.r+=dt*6;if(b.y>H+20){if(age<7)b.y=-20;else{bits.splice(i,1);continue}}
-        g.save();g.translate(b.x+Math.sin(b.r)*14,b.y);g.rotate(b.r);
-        if(b.money){g.fillStyle='#3fbf6a';g.fillRect(-16,-9,32,18*Math.cos(b.r));g.fillStyle='#d8ffe4';g.fillRect(-4,-4,8,8*Math.cos(b.r))}else{g.fillStyle=b.col;g.fillRect(-4,-7,8,14*Math.cos(b.r*1.7))}
-        g.restore();continue}
-      b.vx*=.965;b.vy=b.vy*.965+150*dt;b.life-=dt*.75;if(b.life<=0){bits.splice(i,1);continue}
-      g.globalAlpha=b.life;g.strokeStyle=b.col;g.lineWidth=3;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-b.vx*.07,b.y-b.vy*.07);g.stroke();g.globalAlpha=1}
-    requestAnimationFrame(step)};
-  requestAnimationFrame(step);
-}
 function siren(){
   if(!ac||muted||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';
   for(let i=0;i<8;i++){o.frequency.setValueAtTime(650,t+i*.5);o.frequency.linearRampToValueAtTime(980,t+i*.5+.25);o.frequency.linearRampToValueAtTime(650,t+i*.5+.5)}
   g.gain.setValueAtTime(.2,t);g.gain.linearRampToValueAtTime(.001,t+4);o.connect(g);g.connect(out);o.start(t);o.stop(t+4);
 }
+// an officer; a mirrored one faces the other way
+const COP='<svg viewBox="0 0 100 200"><path d="M32 200L38 130H62L68 200H54L50 155 46 200Z" fill="#0b1530"/><path d="M22 135Q22 76 50 74Q78 76 78 135Z" fill="#1d4ba8"/><path d="M68 92L96 108" stroke="#1d4ba8" stroke-width="13" stroke-linecap="round"/><circle cx="50" cy="52" r="21" fill="#e9b88f"/><path d="M27 42Q28 14 50 14Q72 14 73 42Z" fill="#12306e"/><path d="M24 40H76V48H24Z" fill="#05091a"/><circle cx="50" cy="29" r="6" fill="#ffd54a"/><circle cx="62" cy="100" r="6" fill="#ffd54a"/></svg>';
+const CAR='<svg viewBox="0 0 220 100"><path d="M8 72V52L48 44 74 18H146L178 44 212 52V72Z" fill="#eef3ff"/><path d="M8 54H212V66H8Z" fill="#1d4ba8"/><path d="M80 24H106V44H60ZM114 24H142L164 44H114Z" fill="#0b1530"/><rect class="lr" x="86" y="6" width="24" height="12" rx="4" fill="#ff1f35"/><rect class="lb" x="112" y="6" width="24" height="12" rx="4" fill="#2f7bff"/><circle cx="52" cy="74" r="18" fill="#05091a"/><circle cx="170" cy="74" r="18" fill="#05091a"/><circle cx="52" cy="74" r="7" fill="#8a93b5"/><circle cx="170" cy="74" r="7" fill="#8a93b5"/></svg>';
+function person(i){
+  const shirt=['#c9a46a','#8d6e8f','#5f8a8b','#b5705a','#7d8a5a'][i%5];
+  return '<svg viewBox="0 0 80 130"><g stroke="'+shirt+'" stroke-width="10" stroke-linecap="round"><path d="M24 72L8 34M56 72L72 34"/></g><circle cx="8" cy="30" r="7" fill="#e9b88f"/><circle cx="72" cy="30" r="7" fill="#e9b88f"/><path d="M20 130V82Q20 62 40 62Q60 62 60 82V130Z" fill="'+shirt+'"/><circle cx="40" cy="44" r="18" fill="#e9b88f"/><path d="M22 40Q24 20 40 22Q58 20 58 40Q48 30 40 33Q30 30 22 40Z" fill="#3b2312"/><circle cx="33" cy="44" r="2.5" fill="#1b1030"/><circle cx="47" cy="44" r="2.5" fill="#1b1030"/><path d="M31 50Q40 62 49 50Z" fill="#7a1b20"/></svg>';
+}
 function arrest(d,card){
-  el('div','',d,'rays');el('div','',d,'police');
+  el('div','',d,'town-night');el('div','',d,'police');
   for(const side of ['a','b'])el('div','',d,'search '+side);
-  const town=el('div','',d,'crowd');
-  for(let i=0;i<26;i++){const x=el('i','',town);x.style.cssText='left:'+(i*3.9)+'%;height:'+(34+Math.random()*48)+'px;animation-delay:-'+Math.random().toFixed(2)+'s'}
-  party(d);el('div','',d,'white');siren();
+  for(const side of ['l','r']){el('div','',d,'car '+side).innerHTML=CAR;el('div','',d,'cop '+side).innerHTML=COP}
+  const folk=el('div','',d,'folk');
+  for(let i=0;i<11;i++){const x=el('i','',folk);x.innerHTML=person(i);x.style.animationDelay='-'+(i*.13).toFixed(2)+'s'}
+  el('div','',d,'white');siren();
   [60,45].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.15,1.5,.8));
   // jail bars slam onto the card, then the stamp
   setTimeout(()=>{if(!d.isConnected)return;const bars=el('div','',card,'bars');for(let i=0;i<6;i++)el('i','',bars);
@@ -848,7 +856,6 @@ function reveal(o){
     const fx=(cls,css,frames,opt)=>{const e=el('i','',d,cls);e.style.cssText=css;e.animate(frames,Object.assign({fill:'both',easing:'cubic-bezier(.1,.7,.3,1)'},opt))};
     if(caught){
       arrest(d,c);
-      for(let i=0;i<4;i++)fx('wave','border-color:'+(i%2?'#ffd54a':'#35ff9a'),[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:1100,delay:i*220});
     }else if(isBoy){
       for(let i=0;i<3;i++)fx('wave','border-color:#ff9a2e',[{transform:'scale(.2)',opacity:1},{transform:'scale(14)',opacity:0}],{duration:900,delay:i*200});
       [392,523,392,659].forEach((f,i)=>ac&&!muted&&note(f,ac.currentTime+i*.15,.8,.15));
@@ -1057,7 +1064,7 @@ function rename(old){
   const o=el('div','',document.body,'namebox'),box=el('div','',o);
   el('h2','غير اسمك',box);
   const i=el('input','',box);i.value=old;i.maxLength=20;
-  const save=()=>api('rename',{name:i.value}).then(j=>{if(!j.error){o.remove();refresh()}else el('p',j.error,box)});
+  const save=()=>api('rename',{name:i.value}).then(j=>{if(!j.error){saveName(i.value);o.remove();refresh()}else el('p',j.error,box)});
   i.onkeydown=e=>{if(e.key==='Enter')save()};
   button('حفظ',save,box);button('الغاء',()=>o.remove(),box);
   i.focus();i.select();
@@ -1120,7 +1127,7 @@ let refreshing=false,again=false;
 // a tapped choice lights up before the server answers
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#app .list button');if(b&&!b.disabled){[...b.parentElement.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}},true);
 // Language: the site is written in Arabic, English is swapped in on screen
-const EN={'تم القبض عليه':'Arrested','غير اسمك':'Change your name','حفظ':'Save','الغاء':'Cancel','لا يمكن تغيير الاسم بعد بدء اللعبة':'You cannot change your name after the game starts','اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','الكاميرا مطفية':'Camera is off','شغل كاميرتك حتى تشوفه':'Turn on your camera to see them','تعذر الاتصال':'Cannot connect','جاري الاتصال':'Connecting','هذه الليلة':'Tonight','الليلة الماضية':'Last night','رجع للحياة':'Revived','مات':'Died','المستهدف':'Targeted','ساكت':'Muted','الدكتور انقذ':'Doctor saved','المحقق سال عن':'Detective asked about','نفسه ✓':'himself ✓','نفسه ✗':'himself ✗','شخص اخر ✓':'someone else ✓','شخص اخر ✗':'someone else ✗','المافيا تضحك عليكم':'The mafia is laughing at you','شوف بطاقتي':'Peek at my card','اضغط للاغلاق':'Tap to close','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+const EN={'اسماء استعملتها من قبل':'Names you used before','تم القبض عليه':'Arrested','غير اسمك':'Change your name','حفظ':'Save','الغاء':'Cancel','لا يمكن تغيير الاسم بعد بدء اللعبة':'You cannot change your name after the game starts','اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','الكاميرا مطفية':'Camera is off','شغل كاميرتك حتى تشوفه':'Turn on your camera to see them','تعذر الاتصال':'Cannot connect','جاري الاتصال':'Connecting','هذه الليلة':'Tonight','الليلة الماضية':'Last night','رجع للحياة':'Revived','مات':'Died','المستهدف':'Targeted','ساكت':'Muted','الدكتور انقذ':'Doctor saved','المحقق سال عن':'Detective asked about','نفسه ✓':'himself ✓','نفسه ✗':'himself ✗','شخص اخر ✓':'someone else ✓','شخص اخر ✗':'someone else ✗','المافيا تضحك عليكم':'The mafia is laughing at you','شوف بطاقتي':'Peek at my card','اضغط للاغلاق':'Tap to close','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
 'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مواطن':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
