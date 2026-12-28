@@ -892,6 +892,9 @@ function summary(s){
   const box=el('div','',app,'sum');el('h2',s.done.length?'هذه الليلة':'الليلة الماضية',box);
   s.report.forEach(r=>{const row=el('div','',box,'srow '+r.kind);el('i',r.icon,row);el('span',r.label,row,'lbl');el('b',r.who,row);if(r.note)el('em',r.note,row)});
 }
+let freeAt=0;
+function inTurn(show,length){return (...args)=>{const now=Date.now(),wait=Math.max(0,freeAt-now);freeAt=now+wait+length(args);if(wait)setTimeout(()=>show(...args),wait);else show(...args)}}
+splash=inTurn(splash,()=>4000);wake=inTurn(wake,()=>4000);spy=inTurn(spy,()=>8500);reveal=inTurn(reveal,a=>a[0].role==='mafia'?12000:9000);
 function tabs(items){
   const bar=el('div','',app,'tabs');
   items.forEach(([k,label])=>button(label,()=>{tab=k;draft='';draw(S)},bar,tab===k?'on':''));
@@ -931,11 +934,11 @@ let shownEnd=0,endAt=0,nightTab='';
 function draw(s){
   if(s.winner&&S&&!S.winner)endAt=Date.now()+(s.out&&s.out.n!==(S.out&&S.out.n)?outTime(s.out):4200);
   if(S&&S.game!==s.game)document.querySelectorAll('.reveal').forEach(x=>x.remove());
-  const key=[s.fake&&s.fake.n,s.result,testOpen,s.started,s.night,s.step,s.news,s.voting,tab].join();
+  const key=[s.checked&&s.checked.n,s.fake&&s.fake.n,s.result,testOpen,s.started,s.night,s.step,s.news,s.voting,tab].join();
   app.className=key===scene?'':'scene';
   if(S&&key!==scene){
-    if(s.role==='detective'&&s.result&&s.result!==S.result)spy(s.checked);
-    else if(s.step&&s.step!==S.step)wake(s.step);
+    if(s.role==='detective'&&s.checked&&s.checked.n!==(S.checked&&S.checked.n))spy(s.checked);
+    if(s.step&&s.step!==S.step)wake(s.step);
     else if(s.fake&&s.fake.n!==(S.fake&&S.fake.n))wake(s.fake.role);
     else if(s.news&&s.news!==S.news)splash('☀️',s.news);
   }
@@ -1229,10 +1232,10 @@ function view(code, room, me) {
         s.picks = room.picks; s.chat = room.chats[me.role];
       }
       const find = id => room.players.find(p => p.id === id);
+      if (me.role === 'detective' && room.seen) s.checked = room.seen;
       if (me.role === 'detective' && room.done.includes('detective')) {
         const t = find(room.picks.check);
         const seen = t && (t.role === 'mafia' ? 'mafia' : 'civilian');
-        if (t) s.checked = { name: t.name, role: seen };
         if (t) s.result = t.name + ': ' + (seen === 'mafia' ? 'مافيا' : 'مواطن');
       }
       if (me.role === 'doctor' && room.done.includes('doctor') && room.picks.save)
@@ -1439,6 +1442,8 @@ function act(action, body) {
     const awake = room.players.some(p => p.role === r && !p.dead);
     if (awake && !(r === 'mafia' ? k.kill && k.silence : r === 'doctor' ? k.save : k.check)) return { error: 'لم يتم الاختيار بعد' };
     if (r === 'doctor') room.lastSave = k.save || null;
+    const asked = r === 'detective' && room.players.find(p => p.id === k.check);
+    if (asked) room.seen = { n: (room.seen ? room.seen.n : 0) + 1, name: asked.name, role: asked.role === 'mafia' ? 'mafia' : 'civilian' };
     room.done.push(r); room.step = null;
   } else if (room.started && action === 'morning') {
     if (room.step || (!room.done.includes('mafia') && room.players.some(p => p.role === 'mafia'))) return { error: 'اكمل دور المافيا اولا' };
@@ -1484,7 +1489,7 @@ function act(action, body) {
     }
     playing.forEach((p, i) => p.role = deck[i]);
     room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
-    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null;
+    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null; room.seen = null;
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
