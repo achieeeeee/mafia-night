@@ -435,6 +435,9 @@ html[lang=en] .list .tile button{font-size:.75rem}
 @keyframes shades{from{transform:translateY(-140px);opacity:0}}
 @keyframes trot{from{translate:-110% 0}to{translate:110vw 0}}
 @keyframes nod{to{transform:rotate(9deg)}}
+.chip{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden;border:2px solid #ff7d95}
+.oldnames .chip button{border:0;border-radius:0;box-shadow:none}
+.oldnames .chip .del{padding:.25rem .7rem;background:#d0142c;color:#fff;font-weight:900}
 </style></head><body><div id="bg"></div><main><h1>ليلة المافيا</h1><div id="app"></div><p id="msg" role="alert"></p></main><script>
 const ROLES=['mafia','doctor','detective','boy'];
 const NAMES={mafia:'مافيا',doctor:'طبيب',detective:'محقق',boy:'ولد',civilian:'مواطن'};
@@ -453,6 +456,7 @@ async function api(action,data){
 let oldToken=null;
 function oldNames(){try{return JSON.parse(localStorage.getItem('names'))||[]}catch(e){return[]}}
 function saveName(n){n=String(n).trim();if(n)try{localStorage.setItem('names',JSON.stringify([n,...oldNames().filter(x=>x!==n)].slice(0,5)))}catch(e){}}
+function forgetName(n){try{localStorage.setItem('names',JSON.stringify(oldNames().filter(x=>x!==n)))}catch(e){}}
 async function enter(action,name){
   const j=await api(action,{name,old:oldToken});if(j.error)return;
   saveName(name);room=j.room;token=j.token;
@@ -465,7 +469,7 @@ function home(){
   el('p',room?'ادخل اسمك وانضم للعبة':'انشئ لعبة وارسل الرابط لاصحابك');
   const n=el('input','');n.placeholder='اسمك';n.maxLength=20;
   const old=oldNames();
-  if(old.length){el('p','اسماء استعملتها من قبل');const row=el('div','',app,'oldnames');old.forEach(x=>button(x,()=>{n.value=x},row))}
+  if(old.length){el('p','اسماء استعملتها من قبل');const row=el('div','',app,'oldnames');old.forEach(x=>{const chip=el('span','',row,'chip');button(x,()=>{n.value=x},chip);button('✕',()=>{forgetName(x);if(n.value===x)n.value='';chip.remove()},chip,'del').setAttribute('aria-label','احذف')})}
   button(room?'انضم':'انشئ لعبة',()=>enter(room?'join':'create',n.value));
   if(room){el('p','كنت في اللعبة؟ اكتب نفس اسمك');button('ارجع لمقعدي',()=>enter('rejoin',n.value))}
 }
