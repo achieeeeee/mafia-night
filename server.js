@@ -484,7 +484,8 @@ function loadClips(){['prank','caught'].forEach(k=>fetch('/'+k+'.mp3').then(r=>r
 // returns nothing if the recording cannot play, so the built-in laugh is used instead
 function playClip(k){
   if(!ac||muted||ac.state!=='running'||!clips[k])return null;
-  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=clips[k];g.gain.value=2.5;src.connect(g);g.connect(ac.destination);src.start();return src;
+  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=clips[k];g.gain.setValueAtTime(.05,ac.currentTime);g.gain.linearRampToValueAtTime(.8,ac.currentTime+1); // soft start, no jump scare
+  src.connect(g);g.connect(ac.destination);src.start();return src;
 }
 function startSound(){
   if(muted)return;
@@ -880,7 +881,7 @@ function haha(lead,voices){
       g.connect(out);o.start(s0);o.stop(s0+.15)}
   });
 }
-const VOICE=7;
+const VOICE=2.6;
 function laughSound(){
   if(!ac||muted||ac.state!=='running')return;const t=ac.currentTime;
   haha(1.4,7);
