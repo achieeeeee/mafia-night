@@ -420,6 +420,9 @@ html[lang=en] .list .tile button{font-size:.75rem}
 #cams button.ico.ears{background:linear-gradient(#8a55e0,#4b2496);border-color:#cfb0ff;box-shadow:0 0 12px #9d6bff99,0 3px 0 #24104d}
 #cams button.ico.ears.off{background:linear-gradient(#555a6e,#2d3040);border-color:#9a9fb5;box-shadow:0 3px 0 #15161f}
 @media (max-width:800px){#cams button.ico{min-width:2.7rem;height:2.1rem;padding:.1rem .35rem}#cams button.ico svg{height:1.6rem}}
+.vid .muted{left:3rem;top:6px;width:2.3rem;height:2.3rem;box-sizing:border-box;padding:0;justify-content:center;border-radius:50%;box-shadow:0 0 10px #ffb52e}
+.vid .muted i{font-style:normal;font-size:1.3rem;line-height:1}
+@media (max-width:800px){.vid .mic,.vid .muted{scale:.7;transform-origin:top left}.vid .muted{left:2.3rem}.vid .count{scale:.7;transform-origin:top right}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ico .hop{animation:ihop 1.1s ease-in-out infinite}.ico .d2{animation-delay:.18s}.ico .d3{animation-delay:.36s}
 .ico .wave{animation:iwave 1.1s ease-in-out infinite}.ico .wave.d2{animation-delay:.3s}
@@ -788,7 +791,7 @@ async function camTick(){
         if(d.dataset.n!==p.name){d.dataset.n=p.name;d.querySelector(':scope>b').firstChild.data=p.name}
         d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
         d.style.order=p.boss||!p.seat?'':p.seat;
-        let mu=d.querySelector('.muted');if(p.quiet&&!mu){mu=el('div','',d,'muted');el('i','🔇',mu);el('span','ساكت',mu)}else if(!p.quiet&&mu)mu.remove();
+        let mu=d.querySelector('.muted');if(p.quiet&&!mu){mu=el('div','',d,'muted');el('i','🤫',mu);el('span','ساكت',mu,'sr');mu.onmouseenter=()=>mu.title=mu.lastChild.textContent}else if(!p.quiet&&mu)mu.remove();
         const top=Math.max(0,...r.peers.map(x=>x.votes||0));d.classList.toggle('lead',top>0&&p.votes===top);
         const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
         const bar=d.querySelector(':scope>b');
