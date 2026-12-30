@@ -500,7 +500,9 @@ function loadClips(){['wrong','caught'].forEach(k=>fetch('/'+k+'.mp3?v=2').then(
 // returns nothing if the recording cannot play, so the built-in laugh is used instead
 function playClip(k,now){
   if(!ac||muted||ac.state!=='running'||!clips[k])return null;
-  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=clips[k];g.gain.setValueAtTime(now?.85:.05,ac.currentTime);g.gain.linearRampToValueAtTime(now?.9:.8,ac.currentTime+1); // soft start, no jump scare
+  // the arrest recording is about 16 dB louder than the other one, so it is turned down to match
+  const vol=k==='caught'?.14:.9;
+  const src=ac.createBufferSource(),g=ac.createGain();src.buffer=clips[k];g.gain.setValueAtTime(now?vol*.95:vol*.1,ac.currentTime);g.gain.linearRampToValueAtTime(vol,ac.currentTime+1); // soft start, no jump scare
   src.connect(g);g.connect(ac.destination);src.start();return src;
 }
 function startSound(){
@@ -745,6 +747,7 @@ async function camTick(){
         if(!d){d=tiles[p.id]=el('div','',cams,'vid'+(self?' me':''));const v=el('video','',d);v.autoplay=v.muted=v.playsInline=true;el('b',p.name,d);d.dataset.n=p.name}
         if(d.dataset.n!==p.name){d.dataset.n=p.name;d.querySelector(':scope>b').firstChild.data=p.name}
         d.classList.toggle('dead',p.dead);d.classList.toggle('boss',p.boss);
+        d.style.order=p.boss||!p.seat?'':p.seat;
         let mu=d.querySelector('.muted');if(p.quiet&&!mu){mu=el('div','',d,'muted');el('i','🔇',mu);el('span','ساكت',mu)}else if(!p.quiet&&mu)mu.remove();
         const top=Math.max(0,...r.peers.map(x=>x.votes||0));d.classList.toggle('lead',top>0&&p.votes===top);
         const tag=d.querySelector('.hostbar');if(p.boss&&!tag)el('span','المدير',d,'hostbar');else if(!p.boss&&tag)tag.remove();
@@ -782,7 +785,7 @@ async function camTick(){
         if(lk){const t=lk.pc.getTransceivers()[1];if(t){const want=p.hear&&myMic&&stream?stream.getAudioTracks()[0]||null:null;if(t.sender.track!==want)t.sender.replaceTrack(want);
           if(want&&lk.pc.connectionState==='connected'&&!lk.quiet){lk.quiet=true;const q=t.sender.getParameters();if(q.encodings&&q.encodings[0]){q.encodings[0].maxBitrate=24000;t.sender.setParameters(q).catch(()=>{})}}}
           if(lk.voice){let a=d.querySelector('audio');if(!a){a=el('audio','',d);a.autoplay=true}
-            if(a.srcObject===null||a.srcObject.getTracks()[0]!==lk.voice){a.srcObject=new MediaStream([lk.voice]);a.play().catch(()=>{})}meter(d,lk.voice)}}
+            if(a.srcObject===null||a.srcObject.getTracks()[0]!==lk.voice){a.srcObject=new MediaStream([lk.voice]);a.play().catch(()=>{})}a.muted=!p.heard;meter(d,lk.voice)}}
         // nothing is sent to someone who is not allowed to see
         if(links[p.id]){const t=links[p.id].pc.getTransceivers()[0];const want=p.see&&stream?stream.getVideoTracks()[0]:null;if(t&&t.sender.track!==want)t.sender.replaceTrack(want);
           // share the upload speed between everyone who is watching
@@ -931,7 +934,7 @@ function haha(lead,voices){
       g.connect(out);o.start(s0);o.stop(s0+.15)}
   });
 }
-const VOICE=2.6;
+const VOICE=.8;
 function laughSound(){
   if(!ac||muted||ac.state!=='running')return;const t=ac.currentTime;
   haha(1.4,7);
@@ -946,7 +949,7 @@ function arrest(d,card){
   if(!playClip('caught'))laughSound();
   // chains wrap the card, then the stamp
   setTimeout(()=>{if(!d.isConnected)return;const x=el('div','',card,'bind');el('i','',x);el('i','',x);d.classList.add('clang');
-    [180,120].forEach(f=>ac&&!muted&&note(f,ac.currentTime,.6,.7));if(navigator.vibrate)navigator.vibrate([120,50,220])},1100);
+    [180,120].forEach(f=>ac&&!muted&&note(f,ac.currentTime,.6,.3));if(navigator.vibrate)navigator.vibrate([120,50,220])},1100);
   setTimeout(()=>{if(!d.isConnected)return;el('div','تم القبض عليه',d,'busted')},2300);
 }
 const GIANT='<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet">'+
@@ -1267,7 +1270,8 @@ async function refresh(){
     showAsks(s.requests||[]);
     if(s.pending){if(last!=='wait'){last='wait';app.textContent='';el('h2','انتظر موافقة المدير')}return}
     const text=JSON.stringify(s);
-    if(text!==last){const typing=document.activeElement&&document.activeElement.id==='say';last=text;draw(s);const i=document.getElementById('say');if(typing&&i)i.focus()}
+    if(text!==last){const typing=document.activeElement&&document.activeElement.id==='say';last=text;draw(s);camTick(); // switch voices as soon as the phase changes
+      const i=document.getElementById('say');if(typing&&i)i.focus()}
   }catch(e){msg.textContent='انقطع الاتصال، نحاول مرة اخرى'}
   finally{refreshing=false;if(again){again=false;setTimeout(refresh,0)}}
 }
@@ -1411,15 +1415,48 @@ function lastVote(room) {
   return room.mode !== 'cards' && !room.drag && all.length > alive.length && alive.length === 3 &&
     alive.filter(p => p.role === 'mafia').length === 1;
 }
-// Voice. Everyone starts muted and only the manager opens a mic. At night only the role whose turn it is can talk
-function live(room, p) {
-  if (!p.role || winner(room)) return true;
-  if (p.dead) return false;
-  if (room.step) return p.role === room.step && !room.cut[p.id];
-  if (room.done.length || p.id === room.quiet) return false;
-  return !!room.mics[p.id];
+// Every new voting table puts the cameras in a new random order, the same for everyone
+function newTable(room) {
+  const ids = room.players.filter(p => p.role).map(p => p.id), before = (room.seats || []).join();
+  do {
+    for (let i = ids.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  } while (ids.length > 1 && ids.join() === before);
+  room.seats = ids;
 }
-const hears = (room, a, b) => live(room, a) && (!a.role || !room.step || !b.role || b.role === room.step || !!winner(room));
+
+// Deals the cards so nobody gets the same special role three games in a row
+function deal(players, deck) {
+  let best, bestScore = Infinity;
+  for (let n = 0; n < 500 && bestScore; n++) {
+    const d = [...deck];
+    for (let i = d.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+    // if the player count makes a repeat unavoidable, break the rule as little as possible, mafia last
+    const score = players.reduce((sum, p, i) => {
+      const h = p.hist || [];
+      return sum + (d[i] !== 'civilian' && h.length === 2 && h.every(r => r === d[i]) ? (d[i] === 'mafia' ? 100 : 1) : 0);
+    }, 0);
+    if (score < bestScore) { best = d; bestScore = score; }
+  }
+  players.forEach((p, i) => { p.role = best[i]; p.hist = [...(p.hist || []), best[i]].slice(-2); });
+}
+
+// Voice. The voting table is open to everyone, role turns are private, and the manager's own choice beats both
+function live(room, p) {
+  if (!p.role) return true;
+  if (room.force[p.id] !== undefined) return room.force[p.id];
+  if (winner(room)) return true;
+  if (p.dead) return false;
+  if (room.step) return p.role === room.step && room.all !== false;
+  if (room.done.length || p.id === room.quiet) return false;
+  return room.all !== undefined ? room.all : !!(room.voting || room.drag);
+}
+// Can b hear a? Unmuting never opens a private conversation: at night only the manager hears outside the active role
+function hears(room, a, b) {
+  if (!live(room, a)) return false;
+  if (!a.role || !b.role || winner(room)) return true;
+  if (room.step) return a.role === room.step && b.role === room.step && !a.dead && !b.dead;
+  return !room.done.length;
+}
 
 // Cameras, full version only. The video goes directly between phones
 function rtc(body, room, me) {
@@ -1436,8 +1473,10 @@ function rtc(body, room, me) {
   const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step);
   return {
     on: true, me: me.id, mail: (me.inbox || []).splice(0),
-    peers: room.players.map(p => ({ voters: room.voting && p.role && !p.dead ? Object.keys(room.votes).filter(id => room.votes[id] === p.id).map(id => (room.players.find(x => x.id === id) || {}).name) : [], hear: hears(room, me, p), live: live(room, p),
-      ctl: me.id === room.host && !!p.role && !p.dead && (room.step ? p.role === room.step : !room.done.length && p.id !== room.quiet), pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), role: knows && p.role ? p.role : null, quiet: p.id === room.quiet && !p.dead && !room.step && !room.done.length, boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+    peers: room.players.map(p => ({ voters: room.voting && p.role && !p.dead ? Object.keys(room.votes).filter(id => room.votes[id] === p.id).map(id => (room.players.find(x => x.id === id) || {}).name) : [], hear: hears(room, me, p), heard: p !== me && hears(room, p, me), seat: (room.seats || []).indexOf(p.id) + 1,
+      // a mic icon is only lit for someone allowed to hear it, so it cannot give away a role
+      live: (me.id === room.host || p === me || hears(room, p, me)) && live(room, p),
+      ctl: me.id === room.host && !!p.role, pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), role: knows && p.role ? p.role : null, quiet: p.id === room.quiet && !p.dead && !room.step && !room.done.length, boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -1554,11 +1593,16 @@ function act(action, body) {
   if (me && room.started && (action === 'mic' || action === 'micAll')) {
     if (!host) return { error: 'المدير فقط يستطيع ذلك' };
     if (action === 'micAll') {
-      room.players.filter(p => p.role && !p.dead).forEach(p => { if (room.step) room.cut[p.id] = !body.on; else room.mics[p.id] = !!body.on; });
+      // "all" lasts until the phase changes and never reaches the dead or the silenced
+      for (const p of room.players.filter(p => p.role)) {
+        const target = !p.dead && (room.step ? p.role === room.step : p.id !== room.quiet);
+        if (body.on ? target && room.force[p.id] === false : room.force[p.id] === true) delete room.force[p.id];
+      }
+      room.all = !!body.on;
     } else {
-      const p = room.players.find(x => x.id === body.id && x.role && !x.dead);
+      const p = room.players.find(x => x.id === body.id && x.role);
       if (!p) return { error: 'غير مسموح' };
-      if (room.step) room.cut[p.id] = !room.cut[p.id]; else room.mics[p.id] = !room.mics[p.id];
+      room.force[p.id] = !live(room, p);
     }
     return { ok: true };
   }
@@ -1604,7 +1648,7 @@ function act(action, body) {
   } else if (room.started && action === 'open') {
     if (room.mode === 'cards') return { error: 'غير مسموح' };
     if (room.step || room.done.includes(body.role) || !['mafia', 'doctor', 'detective'].includes(body.role)) return { error: 'غير مسموح' };
-    room.step = body.role; room.news = ''; room.cut = {};
+    room.step = body.role; room.news = '';
     botTurn(room);
   } else if (room.started && action === 'confirm') {
     const r = room.step, k = room.picks;
@@ -1653,18 +1697,15 @@ function act(action, body) {
     const deck = ROLES.flatMap(r => Array(room.counts[r]).fill(r));
     if (!playing.length || deck.length > playing.length) return { error: 'الادوار اكثر من عدد اللاعبين' };
     while (deck.length < playing.length) deck.push('civilian');
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = crypto.randomInt(i + 1);
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-    playing.forEach((p, i) => p.role = deck[i]);
+    deal(playing, deck);
     room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
-    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null; room.seen = null; room.mics = {}; room.cut = {};
+    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null; room.seen = null; room.force = {}; room.all = undefined; room.seats = [];
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
   if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && lastVote(room)) { room.voting = true; room.votes = {}; }
-  if (room.started && action === 'morning') room.mics = {};
+  if (['open', 'confirm', 'pass', 'morning', 'vote', 'skip', 'dragOk'].includes(action)) room.all = undefined;
+  if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && room.voting) newTable(room);
   if (room.started && ['vote', 'dragOk', 'morning'].includes(action) && winner(room)) room.host = room.owner;
   return { ok: true };
 }
