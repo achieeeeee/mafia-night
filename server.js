@@ -413,6 +413,8 @@ html[lang=en] .list .tile button{font-size:.75rem}
 .chip{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden;border:2px solid #ff7d95}
 .oldnames .chip button{border:0;border-radius:0;box-shadow:none}
 .oldnames .chip .del{padding:.25rem .7rem;background:#d0142c;color:#fff;font-weight:900}
+.vid .pub{position:absolute;top:6px;left:3rem;z-index:4;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;background:#333a;border:2px solid #999;box-shadow:none;font-size:1.1rem}
+.vid .pub.on{background:#b85a10;border-color:#ffd27a;box-shadow:0 0 12px #ffb52e}
 .mic{position:absolute;top:6px;left:6px;z-index:4;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;font-size:0;background:#178a52;border:2px solid #8dffcb;box-shadow:0 2px 8px #000a}
 .mic:before{content:"";position:absolute;left:50%;top:18%;width:.55rem;height:.9rem;margin-left:-.28rem;border-radius:.4rem;background:#fff}
 .mic:after{content:"";position:absolute;left:50%;top:40%;width:1.05rem;height:.75rem;margin-left:-.6rem;border:2px solid #fff;border-top:0;border-radius:0 0 1rem 1rem;box-shadow:0 .28rem 0 -0.22rem #fff}
@@ -686,6 +688,7 @@ function meter(d,track){
 const micAll=el('div','',cams,'micall');
 button('افتح كل المايكات',()=>api('micAll',{on:true}).then(camTick),micAll);
 button('اكتم الكل',()=>api('micAll',{on:false}).then(camTick),micAll);
+const earBtn=button('',()=>api('ears').then(camTick),micAll);earBtn.hidden=true;
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
 function link(id,theirs){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),l=links[id]={pc,sid:theirs,at:Date.now()};
@@ -734,6 +737,8 @@ async function camTick(){
     const send=outbox.splice(0,3);
     const r=await (await fetch('/api/rtc',{method:'POST',body:JSON.stringify({room,token,sid:stream?sid:null,send})})).json();
     showCams(!!r.on);
+      earBtn.hidden=r.ears==null;
+      if(r.ears!=null){const label=r.ears?'تسمع الاشباح':'لا تسمع الاشباح';if(earBtn.dataset.v!==label){earBtn.dataset.v=label;earBtn.textContent=label}}
     if(r.on){
       // after a refresh the camera comes back by itself
       if(!asked){let was='';try{was=sessionStorage.getItem('cam')}catch(e){}if(was&&!stream)camOn()}
@@ -768,6 +773,7 @@ async function camTick(){
         const mb=d.querySelector('.mic')||button('',null,d,'mic');
         mb.classList.toggle('off',!open);mb.disabled=!(p.ctl||(self&&p.boss));mb.title=open?'المايك مفتوح':'المايك مكتوم';
         mb.onclick=e=>{e.stopPropagation();if(self&&p.boss){myMic=!myMic;camTick()}else if(p.ctl)api('mic',{id:p.id}).then(camTick)};
+        let pb=d.querySelector('.pub');if(p.pub===null){if(pb)pb.remove()}else{pb=pb||button('📢',null,d,'pub');pb.classList.toggle('on',p.pub);pb.title=p.pub?'الاحياء يسمعونه':'الاشباح فقط';pb.onclick=e=>{e.stopPropagation();api('public',{id:p.id}).then(camTick)}}
         if(self&&stream&&stream.getAudioTracks()[0])meter(d,stream.getAudioTracks()[0]);
         let vs=d.querySelector('.voters');if(!vs)vs=el('div','',d,'voters');
         if(vs.dataset.v!==p.voters.join('|')){vs.dataset.v=p.voters.join('|');vs.textContent='';p.voters.forEach(n=>el('span',n,vs))}
@@ -1184,7 +1190,7 @@ function draw(s){
     }
   }
   if(s.ghost){
-    el('h2','انت الان شبح، شاهد بصمت');
+    el('h2','انت الان شبح، تكلم مع الاشباح');
     if(s.voting)el('p','وقت التصويت');
     const list=el('div','',app,'list');
     s.ghost.forEach(x=>el('div',x.name+' - '+NAMES[x.role]+(x.dead?' (خرج)':''),list,'tile'));
@@ -1279,13 +1285,13 @@ let refreshing=false,again=false;
 // a tapped choice lights up before the server answers
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#app .list button');if(b&&!b.disabled){[...b.parentElement.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}},true);
 // Language: the site is written in Arabic, English is swapped in on screen
-const EN={'افتح كل المايكات':'Unmute all','اكتم الكل':'Mute all','المايك مفتوح':'Mic on','المايك مكتوم':'Mic muted','انتوا عملتوا هيك:':'You did this:','المافيا عم تضحك عليكم':'The mafia is laughing at you','يا هبيلي يا حمار خسرت!':'You silly donkey, you lost!','ابلع يا حمار':'Swallow that, donkey','فكر بجولة ثانية':'Try again next round','ابلع يا غبي':'Swallow that, genius','كنت مفكر في ليلة جديدة؟':'You thought there was another night?','المافيا بتسلم عليك':'The mafia says hi','روح نام احسن لك':'Just go to sleep','حتى البوت اشطر منك':'Even a bot is smarter than you','خلص، سكرها':'Enough, close it','لا لا، مو هلق':'No no, not yet','طيب اضغط كمان مرة':'Fine, tap once more','ههههه':'HAHAHA','اسماء استعملتها من قبل':'Names you used before','تم القبض عليه':'Arrested','غير اسمك':'Change your name','حفظ':'Save','الغاء':'Cancel','لا يمكن تغيير الاسم بعد بدء اللعبة':'You cannot change your name after the game starts','اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','الكاميرا مطفية':'Camera is off','شغل كاميرتك حتى تشوفه':'Turn on your camera to see them','تعذر الاتصال':'Cannot connect','جاري الاتصال':'Connecting','هذه الليلة':'Tonight','الليلة الماضية':'Last night','رجع للحياة':'Revived','مات':'Died','المستهدف':'Targeted','ساكت':'Muted','الدكتور انقذ':'Doctor saved','المحقق سال عن':'Detective asked about','نفسه ✓':'himself ✓','نفسه ✗':'himself ✗','شخص اخر ✓':'someone else ✓','شخص اخر ✗':'someone else ✗','المافيا تضحك عليكم':'The mafia is laughing at you','شوف بطاقتي':'Peek at my card','اضغط للاغلاق':'Tap to close','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
+const EN={'افتح كل المايكات':'Unmute all','اكتم الكل':'Mute all','تسمع الاشباح':'Ghosts: you hear them','لا تسمع الاشباح':'Ghosts: you don’t hear them','المايك مفتوح':'Mic on','المايك مكتوم':'Mic muted','انتوا عملتوا هيك:':'You did this:','المافيا عم تضحك عليكم':'The mafia is laughing at you','يا هبيلي يا حمار خسرت!':'You silly donkey, you lost!','ابلع يا حمار':'Swallow that, donkey','فكر بجولة ثانية':'Try again next round','ابلع يا غبي':'Swallow that, genius','كنت مفكر في ليلة جديدة؟':'You thought there was another night?','المافيا بتسلم عليك':'The mafia says hi','روح نام احسن لك':'Just go to sleep','حتى البوت اشطر منك':'Even a bot is smarter than you','خلص، سكرها':'Enough, close it','لا لا، مو هلق':'No no, not yet','طيب اضغط كمان مرة':'Fine, tap once more','ههههه':'HAHAHA','اسماء استعملتها من قبل':'Names you used before','تم القبض عليه':'Arrested','غير اسمك':'Change your name','حفظ':'Save','الغاء':'Cancel','لا يمكن تغيير الاسم بعد بدء اللعبة':'You cannot change your name after the game starts','اختاروا ضحيتكم':'Choose your victim','من ستنقذ الليلة؟':'Who will you save tonight?','من تشك فيه؟':'Who do you suspect?','سيذهب معك':'Going with you','من هو؟':'Who is it?','طلع الولد!':'It is the boy!','اسحب واحد معك!':'Drag someone with you!','اسحب':'Drag','المسحوب':'Dragging','ملف سري':'Secret file','الكاميرا مطفية':'Camera is off','شغل كاميرتك حتى تشوفه':'Turn on your camera to see them','تعذر الاتصال':'Cannot connect','جاري الاتصال':'Connecting','هذه الليلة':'Tonight','الليلة الماضية':'Last night','رجع للحياة':'Revived','مات':'Died','المستهدف':'Targeted','ساكت':'Muted','الدكتور انقذ':'Doctor saved','المحقق سال عن':'Detective asked about','نفسه ✓':'himself ✓','نفسه ✗':'himself ✗','شخص اخر ✓':'someone else ✓','شخص اخر ✗':'someone else ✗','المافيا تضحك عليكم':'The mafia is laughing at you','شوف بطاقتي':'Peek at my card','اضغط للاغلاق':'Tap to close','تم كشف الهوية':'Identity revealed','كنت في اللعبة؟ اكتب نفس اسمك':'Were you in the game? Type the same name','ارجع لمقعدي':'Return to my seat','انتظر موافقة المدير':'Waiting for the host to approve','يريد الرجوع لمقعده':'wants to return to their seat','وافق':'Approve','ارفض':'Decline','لا يوجد لاعب بهذا الاسم':'No player with that name','؟':'?','ليلة المافيا':'Mafia Night','ادخل اسمك وانضم للعبة':'Enter your name and join','انشئ لعبة وارسل الرابط لاصحابك':'Create a game and send your friends the link','اسمك':'Your name','انضم':'Join','انشئ لعبة':'Create game',
 'اطفي الكاميرا':'Camera off','شغل الكاميرا':'Camera on','تحديث':'Refresh','الكاميرا مرفوضة، اسمح بها ثم اضغط هنا':'Camera blocked. Allow it, then tap here','المدير':'Host','مدير':'Make host',
 'مافيا':'Mafia','طبيب':'Doctor','محقق':'Detective','ولد':'Boy','مواطن':'Civilian','اضغط لقلب البطاقة':'Tap to flip your card','القتل في الظلام':'Kills in the dark','انقذ الارواح':'Save lives','اكشف الحقيقة':'Uncover the truth','اذا خرجت، تسحب معك':'If you go out, you drag someone','ابحث عن المافيا':'Find the mafia',
 'رسالة':'Message','ارسل':'Send','تجربة':'Test','وضع التجربة':'Test mode','ضيف البوتات':'Add bots','امسح البوتات':'Remove bots','البوتات تختار لوحدها. اضغط على بوت لترى شاشته':'Bots choose by themselves. Tap a bot to see its screen','رجوع':'Back',
 'انسخ رابط الدعوة':'Copy invite link','تم نسخ الرابط':'Link copied','احذف':'Remove','البطاقات فقط':'Cards only','اللعبة الكاملة':'Full game','نوع اللعبة: البطاقات فقط':'Game type: cards only','نوع اللعبة: كاملة':'Game type: full','انتظر المدير ليبدا اللعبة':'Waiting for the host to start','وزع الادوار':'Deal the roles',
 'الولد يختار من يسحب معه':'The boy is choosing who to drag','اختر من تسحب معك':'Choose who to drag with you','تاكيد السحب':'Confirm drag','تخطى':'Skip','المدير سيؤكد اختيارك':'The host will confirm your choice','انهاء اللعبة':'End game','وقت التصويت':'Voting time','التصويت الاخير، لازم تختارون واحد':'Final vote: you must choose someone','اختر اسم لاخراجه':'Pick a name to vote out','تخطي، لا احد يخرج':'Skip, nobody goes out',
-'تاكيد':'Confirm','نتيجة الليلة الماضية':'Last night','ملخص الليلة':'Night summary','التالي':'Next','اعلن النتيجة':'Announce result','بطاقتي':'My card','من تقتل؟':'Who do you kill?','من تسكت؟':'Who do you silence?','من تنقذ؟':'Who do you save?','عن من تسال؟':'Who do you check?','خرجت من اللعبة':'You are out','انتظر اللعبة القادمة':'Wait for the next game','انت الان شبح، شاهد بصمت':'You are a ghost now. Watch quietly',
+'تاكيد':'Confirm','نتيجة الليلة الماضية':'Last night','ملخص الليلة':'Night summary','التالي':'Next','اعلن النتيجة':'Announce result','بطاقتي':'My card','من تقتل؟':'Who do you kill?','من تسكت؟':'Who do you silence?','من تنقذ؟':'Who do you save?','عن من تسال؟':'Who do you check?','خرجت من اللعبة':'You are out','انتظر اللعبة القادمة':'Wait for the next game','انت الان شبح، تكلم مع الاشباح':'You are a ghost now. Talk with the other ghosts',
 'ماذا حدث':'What happened','انتظر المدير':'Waiting for the host','اختر المدير للعبة الجديدة':'Choose the host for the new game','العب مرة اخرى':'Play again','رجوع للوبي':'Back to lobby','لم يتم اختيار احد':'Nobody was chosen','مسكنا المافيا!':'We caught the mafia!','غلط! مو مافيا':'Wrong! Not mafia','صوت':'Vote','صوتك':'Voted','انقطع الاتصال، نحاول مرة اخرى':'Connection lost, retrying',
 'المواطنين فازوا':'The civilians win','المافيا فازت':'The mafia wins','لم يقتل احد':'Nobody was killed','انقذت الشخص الصحيح':'You saved the right person','لم يكن هو المستهدف':'That was not the target','الدكتور انقذ الشخص الصح':'The doctor saved the right person','لم يخرج احد بالتصويت':'Nobody was voted out',
 'غير مسموح':'Not allowed','لا يمكن قتل واسكات نفس الشخص':'You cannot kill and silence the same person','اخر مافيا لا يستطيع قتل نفسه':'The last mafia cannot kill himself','لا يمكنك انقاذ نفسك مرتين متتاليتين':'You cannot save yourself twice in a row','اكتب اسمك اولا':'Type your name first','الخادم ممتلئ':'The server is full','هذه الغرفة لم تعد موجودة':'This room no longer exists','الجولة بدات، انتظر حتى تنتهي':'A game is running, wait until it ends','الغرفة ممتلئة':'The room is full','الاسم مستخدم':'That name is taken','المدير فقط يستطيع ذلك':'Only the host can do that','صاحب اللعبة فقط':'Only the game owner','الادوار اكثر من عدد اللاعبين':'More roles than players','لم يتم الاختيار بعد':'No choice made yet','اكمل دور المافيا اولا':'Finish the mafia turn first','الجولة بدات':'A game is running','لم تعد في هذه الغرفة':'You are no longer in this room'};
@@ -1441,11 +1447,13 @@ function deal(players, deck) {
 }
 
 // Voice. The voting table is open to everyone, role turns are private, and the manager's own choice beats both
+// The ghost room: players who are out. A voted-out boy joins only after choosing, so ghosts cannot steer him
+const ghost = (room, p) => !!p.role && !!p.dead && !(room.drag && room.drag.by === p.id);
 function live(room, p) {
   if (!p.role) return true;
   if (room.force[p.id] !== undefined) return room.force[p.id];
   if (winner(room)) return true;
-  if (p.dead) return false;
+  if (p.dead) return ghost(room, p);
   if (room.step) return p.role === room.step && room.all !== false;
   if (room.done.length || p.id === room.quiet) return false;
   return room.all !== undefined ? room.all : !!(room.voting || room.drag);
@@ -1453,9 +1461,15 @@ function live(room, p) {
 // Can b hear a? Unmuting never opens a private conversation: at night only the manager hears outside the active role
 function hears(room, a, b) {
   if (!live(room, a)) return false;
-  if (!a.role || !b.role || winner(room)) return true;
-  if (room.step) return a.role === room.step && b.role === room.step && !a.dead && !b.dead;
-  return !room.done.length;
+  if (!a.role || winner(room)) return true;
+  const day = !room.step && !room.done.length;
+  // the manager can stop listening to the ghost room; the ghosts keep talking to each other
+  if (!b.role && a.dead && room.deaf && ghost(room, a) && !(day && room.open[a.id])) return false;
+  if (!b.role) return true;
+  // the living hear a ghost only by day, and only if the manager pressed the speaker button
+  if (a.dead) return (ghost(room, a) && ghost(room, b)) || (day && !!room.open[a.id]);
+  if (room.step) return a.role === room.step && b.role === room.step && !b.dead;
+  return day;
 }
 
 // Cameras, full version only. The video goes directly between phones
@@ -1472,11 +1486,11 @@ function rtc(body, room, me) {
   // at night only the manager and the role whose turn it is can see each other; ghosts see everyone
   const sees = (a, b) => !dark || (a.role && a.dead) || (b.role && b.dead) || isHost(a) || isHost(b) || (!!room.step && a.role === room.step && b.role === room.step);
   return {
-    on: true, me: me.id, mail: (me.inbox || []).splice(0),
+    on: true, me: me.id, ears: me.id === room.host && room.players.some(p => p.role && p.dead) ? !room.deaf : null, mail: (me.inbox || []).splice(0),
     peers: room.players.map(p => ({ voters: room.voting && p.role && !p.dead ? Object.keys(room.votes).filter(id => room.votes[id] === p.id).map(id => (room.players.find(x => x.id === id) || {}).name) : [], hear: hears(room, me, p), heard: p !== me && hears(room, p, me), seat: (room.seats || []).indexOf(p.id) + 1,
       // a mic icon is only lit for someone allowed to hear it, so it cannot give away a role
       live: (me.id === room.host || p === me || hears(room, p, me)) && live(room, p),
-      ctl: me.id === room.host && !!p.role, pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), role: knows && p.role ? p.role : null, quiet: p.id === room.quiet && !p.dead && !room.step && !room.done.length, boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
+      ctl: me.id === room.host && !!p.role, pub: me.id === room.host && p.role && p.dead ? !!room.open[p.id] : null, pull: !!(room.drag && room.drag.by === me.id && p.role && !p.dead), target: !!(room.drag && room.drag.pick === p.id), votes: room.voting && p.role && !p.dead ? Object.values(room.votes).filter(v => v === p.id).length : null, can: !!(room.voting && me.role && !me.dead && p.role && !p.dead), mine: room.votes[me.id] === p.id, bot: !!p.bot, id: p.id, name: p.name, dead: !!p.dead, see: sees(me, p), role: knows && p.role ? p.role : null, quiet: p.id === room.quiet && !p.dead && !room.step && !room.done.length, boss: p.id === room.host, sid: Date.now() - (p.camAt || 0) < 6000 ? p.sid : null })),
   };
 }
 
@@ -1599,11 +1613,26 @@ function act(action, body) {
         if (body.on ? target && room.force[p.id] === false : room.force[p.id] === true) delete room.force[p.id];
       }
       room.all = !!body.on;
+      if (!body.on) room.open = {}; // mute all also takes ghosts away from the living
     } else {
       const p = room.players.find(x => x.id === body.id && x.role);
       if (!p) return { error: 'غير مسموح' };
       room.force[p.id] = !live(room, p);
     }
+    return { ok: true };
+  }
+  // the manager lets a player who is out speak to the living, or takes it back
+  if (me && room.started && action === 'public') {
+    if (!host) return { error: 'المدير فقط يستطيع ذلك' };
+    const p = room.players.find(x => x.id === body.id && x.role && x.dead);
+    if (!p) return { error: 'غير مسموح' };
+    room.open[p.id] = !room.open[p.id];
+    if (room.open[p.id]) delete room.force[p.id];
+    return { ok: true };
+  }
+  if (me && room.started && action === 'ears') {
+    if (!host) return { error: 'المدير فقط يستطيع ذلك' };
+    room.deaf = !room.deaf;
     return { ok: true };
   }
   if (me && action === 'suspect') {
@@ -1699,7 +1728,7 @@ function act(action, body) {
     while (deck.length < playing.length) deck.push('civilian');
     deal(playing, deck);
     room.started = true; room.game = Date.now(); room.voting = false; room.out = room.drag = null; room.night = 1; room.news = ''; room.report = []; room.quiet = room.lastSave = null;
-    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null; room.seen = null; room.force = {}; room.all = undefined; room.seats = [];
+    room.chats = { mafia: [], doctor: [], detective: [] }; room.log = []; room.votes = {}; room.fake = null; room.seen = null; room.force = {}; room.open = {}; room.deaf = false; room.all = undefined; room.seats = [];
     room.players.forEach(p => { p.dead = false; if (p.id === room.host) p.role = null; });
     newNight(room);
   } else return { error: 'Unknown action' };
