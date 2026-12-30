@@ -413,6 +413,24 @@ html[lang=en] .list .tile button{font-size:.75rem}
 .chip{display:inline-flex;align-items:stretch;border-radius:999px;overflow:hidden;border:2px solid #ff7d95}
 .oldnames .chip button{border:0;border-radius:0;box-shadow:none}
 .oldnames .chip .del{padding:.25rem .7rem;background:#d0142c;color:#fff;font-weight:900}
+#cams button.ico{display:inline-flex;align-items:center;justify-content:center;min-width:4rem;height:3rem;padding:.2rem .6rem}
+#cams button.ico[hidden]{display:none}
+#cams button.ico svg{height:2.3rem;width:auto;pointer-events:none}
+#cams button.ico.open{background:linear-gradient(#23b26b,#0f6b40);border-color:#8dffcb;box-shadow:0 0 12px #35ff9a88,0 3px 0 #06341f}
+#cams button.ico.ears{background:linear-gradient(#8a55e0,#4b2496);border-color:#cfb0ff;box-shadow:0 0 12px #9d6bff99,0 3px 0 #24104d}
+#cams button.ico.ears.off{background:linear-gradient(#555a6e,#2d3040);border-color:#9a9fb5;box-shadow:0 3px 0 #15161f}
+@media (max-width:800px){#cams button.ico{min-width:2.7rem;height:2.1rem;padding:.1rem .35rem}#cams button.ico svg{height:1.6rem}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ico .hop{animation:ihop 1.1s ease-in-out infinite}.ico .d2{animation-delay:.18s}.ico .d3{animation-delay:.36s}
+.ico .wave{animation:iwave 1.1s ease-in-out infinite}.ico .wave.d2{animation-delay:.3s}
+.ico .bob{animation:ibob 1.8s ease-in-out infinite}
+.ico .rec{animation:irec 1s steps(2,jump-none) infinite}
+.ico .slash{stroke-dasharray:1;animation:islash 2.2s ease-out infinite}
+@keyframes ihop{50%{translate:0 -3px}}
+@keyframes iwave{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes ibob{50%{translate:0 -4px}}
+@keyframes irec{50%{opacity:.15}}
+@keyframes islash{0%{stroke-dashoffset:1}30%,100%{stroke-dashoffset:0}}
 .vid .pub{position:absolute;top:6px;left:3rem;z-index:4;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;background:#333a;border:2px solid #999;box-shadow:none;font-size:1.1rem}
 .vid .pub.on{background:#b85a10;border-color:#ffd27a;box-shadow:0 0 12px #ffb52e}
 .mic{position:absolute;top:6px;left:6px;z-index:4;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;font-size:0;background:#178a52;border:2px solid #8dffcb;box-shadow:0 2px 8px #000a}
@@ -651,7 +669,24 @@ addEventListener('resize',fit);document.fonts.ready.then(fit);
 const cams=el('div','',document.body);cams.id='cams';
 const sid=Math.random().toString(36).slice(2),links={},tiles={};
 let stream=null,outbox=[],asked=false,busy=false,tickAgain=false;
-const startBtn=button('شغل الكاميرا',camOn,cams,'go big');
+// Animated picture buttons. The words stay inside, hidden, for hover, screen readers and translation
+const svgIcon=(box,x)=>'<svg viewBox="'+box+'" aria-hidden="true" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+x+'</svg>';
+const micShape=(x,cls)=>'<g class="'+cls+'" transform="translate('+x+' 0)"><rect x="-4" y="7" width="8" height="17" rx="4" fill="#fff"/><path d="M-8 19a8 9 0 0 0 16 0M0 29v6M-5 35h10"/></g>';
+const ghostShape='<g class="bob"><path d="M10 35V18a12 12 0 0 1 24 0v17l-4-4-4 4-4-4-4 4-4-4Z" fill="#fff"/><circle cx="18" cy="18" r="2.6" fill="#3a1d6e" stroke="none"/><circle cx="27" cy="18" r="2.6" fill="#3a1d6e" stroke="none"/></g>';
+const slash='<path class="slash" pathLength="1" d="M8 6L40 36" stroke="#3a0008" stroke-width="8"/><path class="slash" pathLength="1" d="M8 6L40 36" stroke="#ffd54a" stroke-width="4"/>';
+const PICS={
+  cam:svgIcon('0 0 74 42','<rect x="3" y="11" width="30" height="22" rx="5" fill="#fff"/><path d="M33 19l12-7v20l-12-7Z" fill="#fff"/><circle class="rec" cx="11" cy="19" r="4" fill="#ff1f35" stroke="none"/>'+micShape(60,'hop')+'<path class="wave" d="M70 13q4 7 0 14"/>'),
+  openAll:svgIcon('0 0 56 42',micShape(14,'hop')+micShape(28,'hop d2')+micShape(42,'hop d3')+'<path class="wave" d="M4 10q-4 8 0 16M52 10q4 8 0 16"/>'),
+  muteAll:svgIcon('0 0 56 42','<g opacity=".8">'+micShape(14,'')+micShape(28,'')+micShape(42,'')+'</g><g transform="translate(4 0)">'+slash+'</g>'),
+  ghostOn:svgIcon('0 0 56 42',ghostShape+'<path class="wave" d="M40 14q5 7 0 14"/><path class="wave d2" d="M47 9q9 12 0 24"/>'),
+  ghostOff:svgIcon('0 0 56 42','<g opacity=".7">'+ghostShape+'</g><g transform="translate(-2 0)">'+slash+'</g>')
+};
+function iconButton(b,pic,label){
+  b.classList.add('ico');b.innerHTML=PICS[pic];el('span',label,b,'sr');
+  b.onmouseenter=()=>b.title=b.textContent;
+  return b;
+}
+const startBtn=iconButton(button('',camOn,cams,'go big'),'cam','شغل الكاميرا');
 const tools=el('div','',document.body);tools.id='tools';
 let camOff=false;
 const camBtn=button('',async()=>{
@@ -669,7 +704,7 @@ async function camOn(){
   const video={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60},aspectRatio:{ideal:16/9}},audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
   // if one of the two is missing or refused, the other still works
   for(const want of [{video,audio},{video},{audio}]){
-    try{stream=await navigator.mediaDevices.getUserMedia(want);startSound();startBtn.remove();applyCam();return}catch(e){}
+    try{stream=await navigator.mediaDevices.getUserMedia(want);startSound();iconButton(startBtn,'cam','شغل الكاميرا');startBtn.remove();applyCam();return}catch(e){}
   }
   startBtn.textContent='الكاميرا مرفوضة، اسمح بها ثم اضغط هنا';
 }
@@ -686,9 +721,9 @@ function meter(d,track){
 }
 ['pointerdown','keydown'].forEach(n=>document.addEventListener(n,()=>document.querySelectorAll('.vid audio').forEach(a=>a.play().catch(()=>{}))));
 const micAll=el('div','',cams,'micall');
-button('افتح كل المايكات',()=>api('micAll',{on:true}).then(camTick),micAll);
-button('اكتم الكل',()=>api('micAll',{on:false}).then(camTick),micAll);
-const earBtn=button('',()=>api('ears').then(camTick),micAll);earBtn.hidden=true;
+iconButton(button('',()=>api('micAll',{on:true}).then(camTick),micAll,'open'),'openAll','افتح كل المايكات');
+iconButton(button('',()=>api('micAll',{on:false}).then(camTick),micAll,'shut'),'muteAll','اكتم الكل');
+const earBtn=button('',()=>api('ears').then(camTick),micAll,'ears');earBtn.hidden=true;
 function drop(id){if(links[id]){links[id].pc.close();delete links[id]}}
 function link(id,theirs){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),l=links[id]={pc,sid:theirs,at:Date.now()};
@@ -738,7 +773,7 @@ async function camTick(){
     const r=await (await fetch('/api/rtc',{method:'POST',body:JSON.stringify({room,token,sid:stream?sid:null,send})})).json();
     showCams(!!r.on);
       earBtn.hidden=r.ears==null;
-      if(r.ears!=null){const label=r.ears?'تسمع الاشباح':'لا تسمع الاشباح';if(earBtn.dataset.v!==label){earBtn.dataset.v=label;earBtn.textContent=label}}
+      if(r.ears!=null){const label=r.ears?'تسمع الاشباح':'لا تسمع الاشباح';if(earBtn.dataset.v!==label){earBtn.dataset.v=label;iconButton(earBtn,r.ears?'ghostOn':'ghostOff',label);earBtn.classList.toggle('off',!r.ears)}}
     if(r.on){
       // after a refresh the camera comes back by itself
       if(!asked){let was='';try{was=sessionStorage.getItem('cam')}catch(e){}if(was&&!stream)camOn()}
